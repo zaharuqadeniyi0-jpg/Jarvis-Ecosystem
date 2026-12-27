@@ -69,12 +69,12 @@ class CouncilOrchestrator:
     async def execute_assignments(self,council_id:str)->dict[str,Any]:
         session=self.council.get(council_id)
         phase=Phase(session["phase"])
-        if phase==Phase.ASSIGNMENT:
-            self.council.advance(council_id,Phase.EXECUTION)
-        elif phase!=Phase.EXECUTION:
+        if phase not in {Phase.ASSIGNMENT,Phase.EXECUTION}:
             raise ValueError("Council must be in assignment or execution phase")
         all_rows=self.store.db.execute("SELECT COUNT(*) AS n FROM council_assignments WHERE council_id=?",(council_id,)).fetchone()
         if all_rows["n"]==0:raise ValueError("Create at least one Council assignment before execution")
+        if phase==Phase.ASSIGNMENT:
+            self.council.advance(council_id,Phase.EXECUTION)
         rows=self.store.db.execute("SELECT * FROM council_assignments WHERE council_id=? AND status IN ('queued','awaiting_approval') ORDER BY created_at",(council_id,)).fetchall()
         for row in rows:
             aid=row["id"];agent=row["assigned_agent"];conversation_id=row["conversation_id"];task_id=row["task_id"] or aid
