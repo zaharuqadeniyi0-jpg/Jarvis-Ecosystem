@@ -41,3 +41,16 @@ class Workspace:
         try: content=target.read_text(encoding="utf-8")
         except UnicodeDecodeError as exc: raise ValueError("Only UTF-8 text files can be read") from exc
         return {"path":str(target.relative_to(self.root)).replace("\\","/"),"content":content,"bytes":target.stat().st_size}
+
+    def create_file(self, path: str, content: str) -> dict[str, Any]:
+        target=self._resolve(path)
+        if len(content.encode("utf-8"))>100_000:
+            raise ValueError("New file exceeds the 100 KB write limit")
+        if not target.parent.exists() or not target.parent.is_dir():
+            raise ValueError("Parent workspace directory must already exist")
+        try:
+            with target.open("x",encoding="utf-8",newline="") as handle:
+                handle.write(content)
+        except FileExistsError as exc:
+            raise ValueError("File already exists; overwriting is not permitted") from exc
+        return {"created":True,"path":str(target.relative_to(self.root)).replace("\\","/"),"bytes":target.stat().st_size}
