@@ -2,7 +2,7 @@ from __future__ import annotations
 import json, os, time, uuid
 from typing import Any
 from .core import AGENTS, Store
-from .models import GeminiProvider, ModelConfig, ModelProvider, OpenAICompatibleProvider, ProviderError
+from .models import GeminiProvider, ModelConfig, ModelProvider, OllamaProvider, OpenAICompatibleProvider, ProviderError
 
 class AgentRuntime:
     """Conversation state is agent-scoped; model/provider can change without changing identity."""
@@ -56,7 +56,7 @@ class AgentRuntime:
     def configure(self, agent_id: str, config: ModelConfig) -> dict[str, Any]:
         if agent_id not in AGENTS:
             raise ValueError("Unknown agent")
-        if config.provider not in {"openai-compatible", "gemini"}:
+        if config.provider not in {"openai-compatible", "gemini", "ollama"}:
             raise ValueError("Supported providers: openai-compatible, gemini")
         if not config.model.strip() or len(config.model) > 200:
             raise ValueError("Model name is required and must be at most 200 characters")
@@ -179,4 +179,6 @@ class AgentRuntime:
         if name == "openai-compatible":
             key = os.environ.get("OPENAI_COMPATIBLE_API_KEY", "")
             return OpenAICompatibleProvider(key, base_url or os.environ.get("OPENAI_COMPATIBLE_BASE_URL", "https://api.openai.com/v1"))
+        if name == "ollama":
+            return OllamaProvider(base_url or os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
         raise ProviderError("Unsupported provider")
