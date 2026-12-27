@@ -34,7 +34,7 @@ class AgentMessenger:
 
     def inbox(self,agent_id:str,status:str|None=None,limit:int=50)->list[dict[str,Any]]:
         if agent_id not in AGENTS:raise ValueError("Unknown agent")
-        sql="SELECT * FROM agent_messages WHERE recipient=? OR sender=?";args:list[Any]=[agent_id,agent_id]
+        sql="SELECT * FROM agent_messages WHERE (recipient=? OR sender=?)";args:list[Any]=[agent_id,agent_id]
         if status:
             if status not in {"pending","accepted","declined","reschedule_proposed"}:raise ValueError("Invalid message status")
             sql+=" AND status=?";args.append(status)
