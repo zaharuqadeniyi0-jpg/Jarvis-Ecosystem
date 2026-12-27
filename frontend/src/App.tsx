@@ -7,6 +7,9 @@ type Conversation = {id:string;title:string};
 type PendingAction = {pending_id:string;tool_name:string;arguments:Record<string,unknown>;agent_id:string;created_at:number};
 type AgentMessage = {id:string;sender:string;recipient:string;subject:string;body:string;proposed_time?:string|null;status:string;reply?:string|null;reply_time?:string|null;created_at:number};
 type CouncilResult = {council:{id:string;phase:string};proposals:{agent_id:string;content:string}[];reviews:{reviewer_agent:string;content:string}[];debates:{round_number:number;agent_id:string;content:string}[]};
+type CouncilTask = {title:string;description:string;agent_id:string};
+type CouncilAssignment = {id:string;title:string;description:string;assigned_agent:string;status:string;result?:{reply?:string;error?:string}|null};
+type CouncilExecution = {council:{id:string;phase:string};assignments:CouncilAssignment[];decision?:{lead_agent:string;content:string}|null};
 const marks:Record<string,string>={jarvis:"J",friday:"F",karen:"K",ultron:"U",vision:"V",edith:"E"};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{
  const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(ownerToken?{"X-Jarvis-Token":ownerToken}:{}),...(init?.headers||{})}});
@@ -22,7 +25,7 @@ export default function App(){
  const [provider,setProvider]=useState("gemini"),[model,setModel]=useState("gemini-2.5-flash"),[baseUrl,setBaseUrl]=useState(""),[temperature,setTemperature]=useState("0.4"),[routeType,setRouteType]=useState("default");
  const [conversations,setConversations]=useState<Conversation[]>([]),[pendingActions,setPendingActions]=useState<PendingAction[]>([]),[inbox,setInbox]=useState<AgentMessage[]>([]),[rescheduleTimes,setRescheduleTimes]=useState<Record<string,string>>({});
  const [brief,setBrief]=useState(""),[participants,setParticipants]=useState<string[]>(["jarvis","friday","vision"]);
- const [councilResult,setCouncilResult]=useState<CouncilResult|null>(null);
+ const [councilResult,setCouncilResult]=useState<CouncilResult|null>(null),[councilId,setCouncilId]=useState(""),[taskDrafts,setTaskDrafts]=useState<CouncilTask[]>([]),[taskTitle,setTaskTitle]=useState(""),[taskDescription,setTaskDescription]=useState(""),[taskAgent,setTaskAgent]=useState("jarvis"),[assignmentsCreated,setAssignmentsCreated]=useState(false),[assignmentResult,setAssignmentResult]=useState<CouncilExecution|null>(null);
  const selected=agents.find(a=>a.id===active),configured=Boolean(selected?.model_config);
  const names=useMemo(()=>Object.fromEntries(agents.map(a=>[a.id,a.name])),[agents]);
  useEffect(()=>{api<Agent[]>("/agents").then(setAgents).catch(e=>setError(e.message));refreshPending();},[]);
@@ -71,6 +74,21 @@ export default function App(){
   if(!brief.trim()||!participants.length)return;setBusy(true);setError("");setCouncilResult(null);
   try{const c=await api<{id:string}>("/councils",{method:"POST",body:JSON.stringify({brief,participants})});setCouncilResult(await api<CouncilResult>("/councils/"+c.id+"/run",{method:"POST"}));}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
+ function addCouncilTask(){if(!taskTitle.trim()||!taskDescription.trim()||!taskAgent)return;setTaskDrafts(old=>[...old,{title:taskTitle.trim(),description:taskDescription.trim(),agent_id:taskAgent}]);setTaskTitle("");setTaskDescription("");}
+ async function executeCouncil(){
+  if(!councilId)return;setBusy(true);setError("");
+  try{
+   if(assignmentResult?.council.phase==="peer_review"){
+    const final=await api<CouncilExecution>("/councils/"+councilId+"/finalize",{method:"POST"});setAssignmentResult(final);return;
+   }
+   if(!assignmentsCreated){
+    if(!taskDrafts.length){setError("Add at least one task for the Council to execute.");return;}
+    await api("/councils/"+councilId+"/assignments",{method:"POST",body:JSON.stringify({tasks:taskDrafts})});setAssignmentsCreated(true);
+   }
+   const result=await api<CouncilExecution>("/councils/"+councilId+"/execute",{method:"POST"});setAssignmentResult(result);
+   if(result.council.phase==="peer_review"){const final=await api<CouncilExecution>("/councils/"+councilId+"/finalize",{method:"POST"});setAssignmentResult(final);}
+  }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  const toggle=(id:string)=>setParticipants(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
  return <div className="shell">
