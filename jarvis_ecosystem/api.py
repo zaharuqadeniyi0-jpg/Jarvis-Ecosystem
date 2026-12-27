@@ -11,9 +11,11 @@ from .models import ModelConfig, ProviderError
 from .runtime import AgentRuntime
 from .council_runtime import CouncilOrchestrator
 from .workspace import Workspace
+from .collaboration import AgentMessenger
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
 workspace=Workspace()
+messenger=AgentMessenger(store)
 guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)},tuple(AGENTS),"Read the local runtime status",{"type":"object","properties":{},"additionalProperties":False}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS),"Save a private memory for the calling agent",{"type":"object","properties":{"content":{"type":"string","description":"The fact or preference to remember"}},"required":["content"],"additionalProperties":False}))
@@ -21,6 +23,8 @@ gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.r
 gateway.register(Tool("workspace.list",Risk.READ,lambda path=".":workspace.list_files(path),tuple(AGENTS),"List files and folders inside the JARVIS workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative folder path; use . for workspace root"}},"additionalProperties":False}))
 gateway.register(Tool("workspace.read",Risk.READ,lambda path:workspace.read_file(path),tuple(AGENTS),"Read a UTF-8 text file inside the JARVIS workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative path to a workspace text file"}},"required":["path"],"additionalProperties":False}))
 gateway.register(Tool("workspace.create",Risk.CONSEQUENTIAL,lambda path,content:workspace.create_file(path,content),tuple(AGENTS),"Create a new UTF-8 text file inside the JARVIS workspace; never overwrites existing files",{"type":"object","properties":{"path":{"type":"string","description":"Relative new file path"},"content":{"type":"string","description":"UTF-8 file content; maximum 100 KB"}},"required":["path","content"],"additionalProperties":False}))
+gateway.register(Tool("agents.invite",Risk.REVERSIBLE,lambda agent_id,recipient,subject,body,proposed_time=None:messenger.invite(agent_id,recipient,subject,body,proposed_time),tuple(AGENTS),"Send an invitation to another agent; the recipient must accept, decline or propose another time",{"type":"object","properties":{"recipient":{"type":"string","enum":list(AGENTS)},"subject":{"type":"string"},"body":{"type":"string"},"proposed_time":{"type":"string"}},"required":["recipient","subject","body"],"additionalProperties":False}))
+gateway.register(Tool("agents.inbox",Risk.READ,lambda agent_id,status=None:messenger.inbox(agent_id,status),tuple(AGENTS),"Read invitations and responses involving the calling agent",{"type":"object","properties":{"status":{"type":"string","enum":["pending","accepted","declined","reschedule_proposed"]}},"additionalProperties":False}))
 runtime.set_tool_gateway(gateway)
 app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
@@ -64,6 +68,31 @@ def health():return {"status":"ok","audit_chain_valid":store.verify_audit(),"age
 @app.get("/agents")
 def agents():
  return [{"id":a.id,"name":a.name,"purpose":a.purpose,"default_model_profile":a.model_profile,"allowed_tools":list(a.tools),"model_config":runtime.get_config(a.id)} for a in AGENTS.values()]
+class AgentInvite(BaseModel):
+ recipient:str
+ subject:str=Field(min_length=1,max_length=160)
+ body:str=Field(min_length=1,max_length=12000)
+ proposed_time:str|None=None
+class AgentResponse(BaseModel):
+ agent_id:str
+ response:str
+ reply:str=""
+ proposed_time:str|None=None
+
+@app.get("/agents/{agent_id}/messages")
+def agent_messages(agent_id:str,status:str|None=None):
+ try:return messenger.inbox(agent_id,status)
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.post("/agents/{sender}/messages",status_code=201)
+def send_agent_invite(sender:str,body:AgentInvite):
+ try:return messenger.invite(sender,body.recipient,body.subject,body.body,body.proposed_time)
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.post("/agent-messages/{message_id}/respond")
+def respond_agent_invite(message_id:str,body:AgentResponse):
+ try:return messenger.respond(message_id,body.agent_id,body.response,body.reply,body.proposed_time)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except PermissionError as e:raise HTTPException(403,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
 @app.get("/agents/{agent_id}/model")
 def get_agent_model(agent_id:str):
  if agent_id not in AGENTS:raise HTTPException(404,"Unknown agent")
