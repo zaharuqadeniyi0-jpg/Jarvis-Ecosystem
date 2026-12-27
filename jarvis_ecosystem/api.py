@@ -2,7 +2,7 @@ from __future__ import annotations
 import os, hmac
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from .core import AGENTS, Council, Phase, Guardian, Risk, Store, Tool, Trust
@@ -14,13 +14,14 @@ from .workspace import Workspace
 from .collaboration import AgentMessenger
 from .security_tools import WorkspaceSecurityScanner
 from .desktop_tools import DesktopTools
+from .tasks import AgentTaskManager
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
 workspace=Workspace()
 messenger=AgentMessenger(store)
 security_scanner=WorkspaceSecurityScanner(workspace)
 desktop=DesktopTools()
-guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
+guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime); task_manager=AgentTaskManager(store,runtime)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)},tuple(AGENTS),"Read the local runtime status",{"type":"object","properties":{},"additionalProperties":False}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS),"Save a private memory for the calling agent",{"type":"object","properties":{"content":{"type":"string","description":"The fact or preference to remember"}},"required":["content"],"additionalProperties":False}))
 gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS),"Search the calling agent's private memory",{"type":"object","properties":{"query":{"type":"string","description":"Optional text to search for"}},"additionalProperties":False}))
@@ -77,6 +78,9 @@ class ConversationCreate(BaseModel):
  title:str=Field(default="New conversation",max_length=160)
 class ChatInput(BaseModel):
  content:str=Field(min_length=1,max_length=20000)
+class AgentTaskCreate(BaseModel):
+ title:str=Field(min_length=1,max_length=160)
+ instructions:str=Field(min_length=1,max_length=12000)
 
 @app.get("/health")
 def health():return {"status":"ok","audit_chain_valid":store.verify_audit(),"agent_count":len(AGENTS)}
@@ -108,6 +112,29 @@ def respond_agent_invite(message_id:str,body:AgentResponse):
  except KeyError as e:raise HTTPException(404,str(e)) from e
  except PermissionError as e:raise HTTPException(403,str(e)) from e
  except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.get("/agents/{agent_id}/tasks")
+def list_agent_tasks(agent_id:str,limit:int=50):
+ try:return task_manager.list(agent_id,limit)
+ except ValueError as e:raise HTTPException(404,str(e)) from e
+@app.post("/agents/{agent_id}/tasks",status_code=202)
+async def create_agent_task(agent_id:str,body:AgentTaskCreate,background_tasks:BackgroundTasks):
+ try:
+  task=task_manager.create(agent_id,body.title,body.instructions)
+  background_tasks.add_task(task_manager.run,task["id"])
+  return task
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.get("/agent-tasks/{task_id}")
+def get_agent_task(task_id:str):
+ try:return task_manager.get(task_id)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+@app.post("/agent-tasks/{task_id}/resume",status_code=202)
+async def resume_agent_task(task_id:str,background_tasks:BackgroundTasks):
+ try:
+  task=task_manager.get(task_id)
+  if task["status"]!="awaiting_approval":raise HTTPException(409,"Only tasks waiting for owner approval can be resumed")
+  background_tasks.add_task(task_manager.run,task_id)
+  return {"queued":True,"task_id":task_id}
+ except KeyError as e:raise HTTPException(404,str(e)) from e
 @app.get("/agents/{agent_id}/model")
 def get_agent_model(agent_id:str):
  if agent_id not in AGENTS:raise HTTPException(404,"Unknown agent")
