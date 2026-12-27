@@ -8,9 +8,10 @@ from .core import AGENTS, Council, Phase, Guardian, Risk, Store, Tool, Trust
 from .gateway import ToolGateway
 from .models import ModelConfig, ProviderError
 from .runtime import AgentRuntime
+from .council_runtime import CouncilOrchestrator
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
-guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store)
+guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS)))
 gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS)))
@@ -73,7 +74,7 @@ def list_tools():return [{"name":t.name,"risk":t.risk.value,"allowed_agents":lis
 def create_council(body:CouncilCreate):
  try:return council.create(body.brief,body.participants)
  except ValueError as e:raise HTTPException(400,str(e)) from e
-@app.get("/councils/{cid}")
+@app.post("/councils/{cid}/run")\nasync def run_council(cid:str):\n try:return await council_runtime.run_independent_and_review(cid)\n except KeyError as e:raise HTTPException(404,str(e)) from e\n except ValueError as e:raise HTTPException(400,str(e)) from e\n except ProviderError as e:raise HTTPException(503,str(e)) from e\n@app.get("/councils/{cid}")
 def get_council(cid:str):
  try:return council.get(cid)
  except KeyError as e:raise HTTPException(404,str(e)) from e
