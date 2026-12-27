@@ -12,10 +12,12 @@ from .runtime import AgentRuntime
 from .council_runtime import CouncilOrchestrator
 from .workspace import Workspace
 from .collaboration import AgentMessenger
+from .security_tools import WorkspaceSecurityScanner
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
 workspace=Workspace()
 messenger=AgentMessenger(store)
+security_scanner=WorkspaceSecurityScanner(workspace)
 guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)},tuple(AGENTS),"Read the local runtime status",{"type":"object","properties":{},"additionalProperties":False}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS),"Save a private memory for the calling agent",{"type":"object","properties":{"content":{"type":"string","description":"The fact or preference to remember"}},"required":["content"],"additionalProperties":False}))
@@ -26,6 +28,8 @@ gateway.register(Tool("workspace.create",Risk.CONSEQUENTIAL,lambda path,content:
 gateway.register(Tool("workspace.update",Risk.CONSEQUENTIAL,lambda path,content,expected_sha256:workspace.update_file(path,content,expected_sha256),tuple(AGENTS),"Update an existing workspace text file only if its SHA-256 still matches; creates a backup and requires owner approval",{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string","description":"Replacement UTF-8 content; maximum 100 KB"},"expected_sha256":{"type":"string","description":"SHA-256 of the current file returned by workspace.read"}},"required":["path","content","expected_sha256"],"additionalProperties":False}))
 gateway.register(Tool("agents.invite",Risk.REVERSIBLE,lambda agent_id,recipient,subject,body,proposed_time=None:messenger.invite(agent_id,recipient,subject,body,proposed_time),tuple(AGENTS),"Send an invitation to another agent; the recipient must accept, decline or propose another time",{"type":"object","properties":{"recipient":{"type":"string","enum":list(AGENTS)},"subject":{"type":"string"},"body":{"type":"string"},"proposed_time":{"type":"string"}},"required":["recipient","subject","body"],"additionalProperties":False}))
 gateway.register(Tool("agents.inbox",Risk.READ,lambda agent_id,status=None:messenger.inbox(agent_id,status),tuple(AGENTS),"Read invitations and responses involving the calling agent",{"type":"object","properties":{"status":{"type":"string","enum":["pending","accepted","declined","reschedule_proposed"]}},"additionalProperties":False}))
+gateway.register(Tool("security.scan_file",Risk.READ,lambda path:security_scanner.scan_file(path),("karen","ultron"),"Run heuristic static security checks on a workspace source file",{"type":"object","properties":{"path":{"type":"string","description":"Relative workspace file path"}},"required":["path"],"additionalProperties":False}))
+gateway.register(Tool("security.scan_workspace",Risk.READ,lambda path=".":security_scanner.scan_workspace(path),("karen","ultron"),"Run bounded heuristic static security checks across the workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative folder path; use . for workspace root"}},"additionalProperties":False}))
 runtime.set_tool_gateway(gateway)
 app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
