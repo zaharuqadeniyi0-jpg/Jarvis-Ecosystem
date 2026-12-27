@@ -25,6 +25,8 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
 }
 export default function App(){
  const [agents,setAgents]=useState<Agent[]>([]),[active,setActive]=useState("jarvis");
+ const [visualMode,setVisualMode]=useState<"cockpit"|"sharingan">(()=>localStorage.getItem("jarvis-visual-mode")==="sharingan"?"sharingan":"cockpit");
+ const [guardianStopped,setGuardianStopped]=useState(false);
  const [tab,setTab]=useState<"chat"|"council"|"inbox">("chat"),[conversation,setConversation]=useState<Conversation|null>(null);
  const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false),[token,setToken]=useState(ownerToken);
@@ -34,7 +36,9 @@ export default function App(){
  const [councilResult,setCouncilResult]=useState<CouncilResult|null>(null),[councilId,setCouncilId]=useState(""),[taskDrafts,setTaskDrafts]=useState<CouncilTask[]>([]),[taskTitle,setTaskTitle]=useState(""),[taskDescription,setTaskDescription]=useState(""),[taskAgent,setTaskAgent]=useState("jarvis"),[assignmentsCreated,setAssignmentsCreated]=useState(false),[assignmentResult,setAssignmentResult]=useState<CouncilExecution|null>(null);
  const selected=agents.find(a=>a.id===active),configured=Boolean(selected?.model_config);
  const names=useMemo(()=>Object.fromEntries(agents.map(a=>[a.id,a.name])),[agents]);
- useEffect(()=>{api<Agent[]>("/agents").then(setAgents).catch(e=>setError(e.message));refreshPending();},[]);
+ useEffect(()=>{api<Agent[]>("/agents").then(setAgents).catch(e=>setError(e.message));refreshPending();api<{stopped:boolean}>("/guardian/status").then(s=>setGuardianStopped(s.stopped)).catch(()=>{});},[]);
+ useEffect(()=>{document.documentElement.dataset.visualMode=visualMode;localStorage.setItem("jarvis-visual-mode",visualMode);},[visualMode]);
+ useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{if(event.ctrlKey&&event.altKey&&event.key.toLowerCase()==="h"){event.preventDefault();setVisualMode(mode=>mode==="cockpit"?"sharingan":"cockpit");}if(event.ctrlKey&&event.altKey&&event.key==="End"){event.preventDefault();setError("");api<{stopped:boolean}>("/guardian/stop",{method:"POST"}).then(s=>setGuardianStopped(s.stopped)).catch(e=>setError(e.message));}};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
  useEffect(()=>{
   setConversation(null);setMessages([]);
   const a=agents.find(x=>x.id===active);
@@ -47,6 +51,7 @@ export default function App(){
  async function loadInbox(){try{const lists=await Promise.all(agents.map(a=>api<AgentMessage[]>("/agents/"+a.id+"/messages")));const unique=new Map<string,AgentMessage>();lists.flat().forEach(m=>unique.set(m.id,m));setInbox([...unique.values()].sort((a,b)=>b.created_at-a.created_at));}catch(e){setError((e as Error).message);}}
  async function respondToInvite(m:AgentMessage,response:string){setBusy(true);setError("");try{await api("/agent-messages/"+m.id+"/respond",{method:"POST",body:JSON.stringify({agent_id:m.recipient,response,reply:response==="accept"?"Accepted.":response==="decline"?"Declined.":"Can we reschedule?",proposed_time:response==="reschedule"?rescheduleTimes[m.id]:null})});await loadInbox();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function refreshPending(){try{setPendingActions(await api<PendingAction[]>("/guardian/pending"));}catch{setPendingActions([]);}}
+ async function toggleGuardian(){setError("");try{const state=await api<{stopped:boolean}>(guardianStopped?"/guardian/resume":"/guardian/stop",{method:"POST"});setGuardianStopped(state.stopped);}catch(e){setError((e as Error).message);}}
  async function approvePending(id:string){setBusy(true);setError("");try{const result=await api<{success:boolean;result?:unknown}>("/guardian/pending/"+id+"/approve",{method:"POST"});setMessages(old=>[...old,{role:"assistant",content:"Owner-approved action result: "+JSON.stringify(result.result??result)}]);await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function rejectPending(id:string){setBusy(true);setError("");try{await api("/guardian/pending/"+id+"/reject",{method:"POST"});setMessages(old=>[...old,{role:"assistant",content:"The requested action was rejected. No change was made."}]);await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function newConversation(){
@@ -102,13 +107,13 @@ export default function App(){
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  const toggle=(id:string)=>setParticipants(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
- return <div className="shell">
+ return <div className={"shell "+(visualMode==="sharingan"?"sharingan-mode":"")}>
   <aside className="rail"><div className="brand-mark">◈</div><div className="rail-label">AGENTS</div>
    {agents.map(a=><button key={a.id} className={"agent-orb "+(active===a.id?"active":"")} title={a.name} onClick={()=>{setActive(a.id);setTab("chat");}}>{marks[a.id]||"•"}</button>)}
    <div className="rail-spacer"/><button className={"rail-action "+(tab==="council"?"active":"")} onClick={()=>setTab("council")} title="Council">◎</button><div className="rail-foot">LOCAL</div>
   </aside>
   <main className="main">
-   <header className="topbar"><div><div className="eyebrow">JARVIS ECOSYSTEM / {tab==="chat"?"PRIVATE CHANNEL":tab==="council"?"COLLABORATION":"AGENT MESSAGING"}</div><div className="top-title">{tab==="chat"?(selected?.name||"JARVIS"):tab==="council"?"The Council":"Agent inbox"}</div></div><div className="top-actions"><span className="status-dot"/><span className="status-text">LOCAL RUNTIME</span><button className="quiet-button" onClick={()=>{setTab("inbox");loadInbox();}}>Inbox</button><button className="quiet-button" onClick={()=>setConfigOpen(true)}>Model settings</button></div></header>
+   <header className="topbar"><div><div className="eyebrow">JARVIS ECOSYSTEM / {tab==="chat"?"PRIVATE CHANNEL":tab==="council"?"COLLABORATION":"AGENT MESSAGING"}{visualMode==="sharingan"?" / SHARINGAN FOCUS":""}</div><div className="top-title">{tab==="chat"?(selected?.name||"JARVIS"):tab==="council"?"The Council":"Agent inbox"}</div></div><div className="top-actions"><span className="status-dot"/><span className="status-text">LOCAL RUNTIME</span><button className={"mode-toggle "+(visualMode==="sharingan"?"mode-active":"")} aria-pressed={visualMode==="sharingan"} title="Switch visual mode · Ctrl + Alt + H" onClick={()=>setVisualMode(mode=>mode==="cockpit"?"sharingan":"cockpit")}><span className="mode-eye" aria-hidden="true"><i/><i/><i/><b/></span><span>{visualMode==="sharingan"?"Sharingan mode":"Cockpit mode"}</span></button><button className={"guardian-toggle "+(guardianStopped?"guardian-stopped":"")} onClick={toggleGuardian} title="Ctrl + Alt + End activates emergency stop">{guardianStopped?"Resume tools":"Emergency stop"}</button><button className="quiet-button" onClick={()=>{setTab("inbox");loadInbox();}}>Inbox</button><button className="quiet-button" onClick={()=>setConfigOpen(true)}>Model settings</button></div></header>
    {error&&<div className="error-banner">{error}<button onClick={()=>setError("")}>×</button></div>}
    {tab==="chat"?<div className="chat-layout">
     <section className="conversation-list"><button className="new-chat" onClick={newConversation}>＋ New conversation</button><div className="list-heading">RECENT</div>
@@ -117,7 +122,7 @@ export default function App(){
     </section>
     <section className="chat-stage">
      {pendingActions.length>0&&<div className="approval-queue"><div className="approval-title">OWNER APPROVAL REQUIRED · {pendingActions.length}</div>{pendingActions.map(a=><div className="approval-item" key={a.pending_id}><div><b>{a.tool_name}</b><small>{a.agent_id.toUpperCase()} · {String(a.arguments.path||a.arguments.app_id||a.arguments.url||"Review action details")}</small></div><div className="approval-buttons"><button onClick={()=>approvePending(a.pending_id)} disabled={busy}>Approve</button><button onClick={()=>rejectPending(a.pending_id)} disabled={busy}>Reject</button></div></div>)}</div>}
-     {!conversation&&!messages.length?<div className="welcome"><div className="reactor"><div className="reactor-core"/><div className="reactor-ring ring-one"/><div className="reactor-ring ring-two"/><div className="reactor-cross"/></div><div className="welcome-kicker">SYSTEM ONLINE · {selected?.name||"JARVIS"}</div><h1>What are we working on?</h1><p>{selected?.purpose||"Your personal AI ecosystem."}</p>{!configured&&<button className="primary-button" onClick={()=>setConfigOpen(true)}>Connect this agent's model</button>}</div>
+     {!conversation&&!messages.length?<div className="welcome"><div className="reactor"><div className="sharingan-symbol" aria-hidden="true"><i/><i/><i/><b/></div><div className="reactor-core"/><div className="reactor-ring ring-one"/><div className="reactor-ring ring-two"/><div className="reactor-cross"/></div><div className="welcome-kicker">SYSTEM ONLINE · {selected?.name||"JARVIS"}</div><h1>What are we working on?</h1><p>{selected?.purpose||"Your personal AI ecosystem."}</p>{!configured&&<button className="primary-button" onClick={()=>setConfigOpen(true)}>Connect this agent's model</button>}</div>
       :<div className="messages">{messages.map((m,i)=><div key={i} className={"message "+m.role}><div className="message-label">{m.role==="assistant"?(selected?.name||"AGENT"):"YOU"} {m.model&&<span>· {m.provider} / {m.model} {m.task_type?"· "+m.task_type:""}</span>}</div><div className="message-content">{m.content}</div></div>)}{busy&&<div className="thinking"><span/><span/><span/> {selected?.name} is thinking</div>}</div>}
      <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={"Message "+(selected?.name||"JARVIS")+"..."} rows={1}/><button className="send-button" disabled={busy||!draft.trim()} onClick={send}>↑</button></div><div className="composer-hint">ENTER TO SEND · SHIFT + ENTER FOR NEW LINE · PRIVATE AGENT CONTEXT</div></div>
     </section>
