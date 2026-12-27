@@ -14,7 +14,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - OpenAI-compatible, Gemini Developer API, and local Ollama adapters (including function calling).
 - Persistent agent-to-agent invitations with accept, decline or reschedule responses.
 - KAREN/ULTRON-only bounded static source scanner for selected risky code patterns; findings are heuristic and must be validated.
-- Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review followed by two structured debate rounds that retain dissent.
+- Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review, two debate rounds, owner-assigned task execution, assignment peer review and a final decision record.
 - React/Vite interface for individual agent chat, model configuration and Council sessions.
 - FastAPI API, automated backend tests and frontend production build in GitHub Actions.
 
@@ -44,7 +44,7 @@ Agents can invite one another to collaborate with `agents.invite` and inspect th
 
 For file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file or an update to an existing file. Both appear in the owner approval queue; updates require the current SHA-256 and create a backup before replacing the file. Approve or reject actions in the UI.
 
-To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals, anonymised peer reviews, and two rounds of debate contributions. It leaves the session in the debate phase; assignment, execution, peer-review closure and the final decision record are not automated yet.
+To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals, anonymised peer reviews and two debate rounds. Add owner-approved task assignments with `POST /councils/{council_id}/assignments`, execute them with `POST /councils/{council_id}/execute`, then run assignment peer review and the final decision record with `POST /councils/{council_id}/finalize`. Consequential tool actions pause for owner approval and can be resumed.
 
 ## Run locally
 Python 3.11+ and Node.js 20+.
