@@ -51,3 +51,24 @@
 .sharingan-mode .mode-toggle.mode-active{box-shadow:0 0 24px #b52d443f,inset 0 0 12px #b52d4414}
 @media(max-width:760px){.mode-toggle span:last-child{display:none}.mode-toggle{padding:8px}.guardian-toggle{font-size:9px;padding:8px}.top-actions{gap:6px}.top-actions .quiet-button{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.sharingan-symbol{animation:none}.mode-toggle,.guardian-toggle{transition:none}}
+
+/* Sharingan focus cockpit: real live state, with compact task navigation. */
+.sharingan-mode .conversation-list{display:none}
+.sharingan-mode .chat-layout{grid-template-columns:minmax(0,1fr)}
+.sharingan-mode .chat-stage{padding-bottom:76px}
+.focus-hud{width:min(900px,calc(100% - 48px));margin:18px auto 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #67303b;background:linear-gradient(110deg,#1c1017ed,#120c12ed);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));box-shadow:0 0 28px #a42b3b16}
+.focus-hud>div{min-width:0;padding:11px 14px;border-right:1px solid #512631}
+.focus-hud>div:last-child{border:0}
+.focus-hud small{display:block;color:#b67b85;font-size:8px;letter-spacing:1.2px;margin-bottom:6px}
+.focus-hud b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f5dfe2;font-size:10px;letter-spacing:.35px}
+.focus-hud .hud-good{color:#9be0c7}
+.focus-hud .hud-danger{color:#ff8b98}
+.sharingan-mode .welcome{padding-top:30px;padding-bottom:55px}
+.sharingan-mode .welcome .reactor{width:132px;height:132px;margin-bottom:23px}
+.sharingan-mode .messages{padding-bottom:26px}
+.sharingan-dock{position:fixed;z-index:4;left:50%;bottom:13px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 10px;background:#140c12ed;border:1px solid #8a3b4a;box-shadow:0 10px 38px #000a,0 0 28px #a42a3c22;backdrop-filter:blur(16px);clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px))}
+.sharingan-dock button{min-width:65px;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid transparent;border-radius:7px;background:transparent;color:#d7b9bf;padding:7px 9px;font-size:8px;letter-spacing:.55px;cursor:pointer}
+.sharingan-dock button:hover{background:#421a25;border-color:#9e4353;color:#fff0f1}
+.sharingan-dock button span{font-size:16px;line-height:1;color:#f08a97}
+.sharingan-mode .composer-wrap{margin-bottom:24px}
+@media(max-width:700px){.focus-hud{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.focus-hud>div:nth-child(2){border-right:0}.focus-hud>div:nth-child(-n+2){border-bottom:1px solid #512631}.sharingan-dock{width:calc(100% - 16px);gap:0;padding:5px 3px;bottom:7px}.sharingan-dock button{flex:1;min-width:0;padding:7px 3px;font-size:7px}.sharingan-dock button span{font-size:14px}.sharingan-mode .chat-stage{padding-bottom:70px}}
