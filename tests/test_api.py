@@ -1,0 +1,15 @@
+import httpx
+import pytest
+from jarvis_ecosystem.api import app
+
+@pytest.mark.asyncio
+async def test_api_exposes_agents_tools_and_health():
+ transport=httpx.ASGITransport(app=app)
+ async with httpx.AsyncClient(transport=transport,base_url="http://test") as client:
+  health=await client.get("/health")
+  agents=await client.get("/agents")
+  tools=await client.get("/tools")
+ assert health.status_code==200 and health.json()["audit_chain_valid"] is True
+ assert {a["id"] for a in agents.json()}=={"jarvis","friday","karen","ultron","vision","edith"}
+ names={t["name"] for t in tools.json()}
+ assert {"workspace.read","workspace.create","workspace.update","agents.invite","security.scan_workspace"}<=names
