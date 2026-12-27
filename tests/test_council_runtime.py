@@ -7,7 +7,7 @@ from jarvis_ecosystem.council_runtime import CouncilOrchestrator
 class FakeCouncilProvider:
  async def complete(self,config,messages):
   prompt=messages[-1]["content"]
-  return ModelReply("analysis by "+config.model+" :: "+prompt[:60],config.provider,config.model,{})
+  return ModelReply("analysis by "+config.model+" :: "+prompt,config.provider,config.model,{})
 
 @pytest.mark.asyncio
 async def test_council_generates_isolated_proposals_then_anonymous_reviews(tmp_path):
