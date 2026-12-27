@@ -6,7 +6,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Six agent identities with distinct roles, model profiles and tool allowlists.
 - SQLite WAL persistence for agent-private memories, per-agent conversations, Council sessions, proposals and hash-chained audit events.
 - Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and stricter handling of untrusted external context.
-- Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
+- Model function calling through the Tool Gateway, with per-agent schemas, bounded tool hops, and tool results explicitly marked untrusted.\n- Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations.
 - OpenAI-compatible and Gemini Developer API adapters.
 - Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review.
