@@ -32,3 +32,9 @@ async def test_guardian_status_stop_and_resume_controls():
  assert stopped.status_code==200 and stopped.json()=={"stopped":True}
  assert current.json()=={"stopped":True}
  assert resumed.status_code==200 and resumed.json()=={"stopped":False}
+
+def test_independent_agent_task_routes_are_registered():
+ paths=app.openapi()["paths"]
+ assert "/agents/{agent_id}/tasks" in paths
+ assert "/agent-tasks/{task_id}" in paths
+ assert "/agent-tasks/{task_id}/resume" in paths
