@@ -71,8 +71,8 @@ export default function App(){
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  async function startCouncil(){
-  if(!brief.trim()||!participants.length)return;setBusy(true);setError("");setCouncilResult(null);
-  try{const c=await api<{id:string}>("/councils",{method:"POST",body:JSON.stringify({brief,participants})});setCouncilResult(await api<CouncilResult>("/councils/"+c.id+"/run",{method:"POST"}));}
+  if(!brief.trim()||!participants.length)return;setBusy(true);setError("");setCouncilResult(null);setAssignmentResult(null);setTaskDrafts([]);setAssignmentsCreated(false);
+  try{const c=await api<{id:string}>("/councils",{method:"POST",body:JSON.stringify({brief,participants})});setCouncilId(c.id);setTaskAgent(participants[0]);setCouncilResult(await api<CouncilResult>("/councils/"+c.id+"/run",{method:"POST"}));}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  function addCouncilTask(){if(!taskTitle.trim()||!taskDescription.trim()||!taskAgent)return;setTaskDrafts(old=>[...old,{title:taskTitle.trim(),description:taskDescription.trim(),agent_id:taskAgent}]);setTaskTitle("");setTaskDescription("");}
