@@ -32,3 +32,5 @@ def test_owner_approval_queue_executes_exact_pending_action(tmp_path):
  executed=gateway.approve_pending(blocked["pending_action_id"])
  assert executed["success"] and calls==[("notes.txt","hello")]
  assert gateway.pending_actions()==[]
+ try:gateway.approve_pending(blocked["pending_action_id"]);assert False
+ except ValueError:pass
