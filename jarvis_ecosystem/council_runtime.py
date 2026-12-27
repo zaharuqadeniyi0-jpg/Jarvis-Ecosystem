@@ -93,7 +93,9 @@ class CouncilOrchestrator:
                         conversation_id=conv["id"]
                     self.store.db.execute("UPDATE council_assignments SET status='running',conversation_id=?,task_id=?,updated_at=? WHERE id=?",(conversation_id,task_id,time.time(),aid));self.store.db.commit()
                     result=await self.runtime.chat(conversation_id,agent,row["description"],task_id=task_id)
-                pending=self.store.db.execute("SELECT COUNT(*) AS n FROM pending_actions WHERE task_id=? AND status IN ('pending','approving')",(result.get("task_id",task_id),)).fetchone()["n"]
+                pending=0
+                if self.runtime.gateway is not None:
+                    pending=self.store.db.execute("SELECT COUNT(*) AS n FROM pending_actions WHERE task_id=? AND status IN ('pending','approving')",(result.get("task_id",task_id),)).fetchone()["n"]
                 status="awaiting_approval" if pending else "completed"
                 self.store.db.execute("UPDATE council_assignments SET status=?,conversation_id=?,task_id=?,result_json=?,updated_at=? WHERE id=?",
                     (status,conversation_id,result.get("task_id",task_id),json.dumps(result,ensure_ascii=False,default=str),time.time(),aid))
@@ -110,13 +112,13 @@ class CouncilOrchestrator:
         row=self.store.db.execute("SELECT * FROM council_assignments WHERE id=? AND council_id=?",(assignment_id,council_id)).fetchone()
         if not row:raise KeyError("Council assignment not found")
         if row["status"] not in {"failed","blocked"}:raise ValueError("Only failed or blocked assignments can be retried")
-        if row["task_id"]:
+        if row["task_id"] and self.runtime.gateway is not None:
             states=[r["status"] for r in self.store.db.execute("SELECT status FROM pending_actions WHERE task_id=?",(row["task_id"],))]
             if any(s in {"pending","approving"} for s in states):raise ValueError("Resolve pending owner approvals before retrying")
             if "unknown" in states:raise ValueError("An earlier action has ambiguous execution state; reconcile it before retrying")
             invocations=self.store.db.execute("SELECT tool_name,status FROM tool_invocations WHERE task_id=?",(row["task_id"],)).fetchall()
             for invocation in invocations:
-                spec=self.runtime.gateway.tools.get(invocation["tool_name"]) if self.runtime.gateway else None
+                spec=self.runtime.gateway.tools.get(invocation["tool_name"])
                 if spec and spec.risk.value in {"consequential","irreversible"} and invocation["status"] in {"completed","in_flight","unknown"}:
                     raise ValueError("A consequential action may already have occurred; reconcile it before retrying")
         task_id=assignment_id+":retry:"+str(uuid.uuid4())
