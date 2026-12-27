@@ -11,7 +11,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations.
 - OpenAI-compatible, Gemini Developer API, and local Ollama adapters (including function calling).
-- Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review followed by two structured debate rounds that retain dissent.
+- Persistent agent-to-agent invitations with accept, decline or reschedule responses.\n- Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review followed by two structured debate rounds that retain dissent.
 - React/Vite interface for individual agent chat, model configuration and Council sessions.
 - FastAPI API, automated backend tests and frontend production build in GitHub Actions.
 
@@ -37,7 +37,7 @@ For compatible providers:
 
 Create a conversation with `POST /agents/{agent_id}/conversations`, send a message to `POST /agents/{agent_id}/conversations/{conversation_id}/messages`, and list prior conversations with `GET /agents/{agent_id}/conversations`.
 
-For file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file. New-file writes appear in the owner approval queue; approve or reject them in the UI. Existing files cannot be overwritten by this tool.
+Agents can invite one another to collaborate with `agents.invite` and inspect their inbox with `agents.inbox`; the recipient controls acceptance.\n\nFor file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file. New-file writes appear in the owner approval queue; approve or reject them in the UI. Existing files cannot be overwritten by this tool.
 
 To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals, anonymised peer reviews, and two rounds of debate contributions. It leaves the session in the debate phase; assignment, execution, peer-review closure and the final decision record are not automated yet.
 
