@@ -13,3 +13,9 @@ async def test_api_exposes_agents_tools_and_health():
  assert {a["id"] for a in agents.json()}=={"jarvis","friday","karen","ultron","vision","edith"}
  names={t["name"] for t in tools.json()}
  assert {"workspace.read","workspace.create","workspace.update","agents.invite","security.scan_workspace"}<=names
+
+def test_council_assignment_routes_are_registered():
+ paths=app.openapi()["paths"]
+ assert "/councils/{cid}/assignments" in paths
+ assert "/councils/{cid}/execute" in paths
+ assert "/councils/{cid}/finalize" in paths
