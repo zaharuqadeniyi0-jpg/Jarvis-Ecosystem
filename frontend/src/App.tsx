@@ -1,0 +1,96 @@
+import { useEffect, useMemo, useState } from "react";
+const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";
+type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null};
+type Message = {role:string;content:string;provider?:string;model?:string};
+type Conversation = {id:string;title:string};
+type CouncilResult = {council:{id:string;phase:string};proposals:{agent_id:string;content:string}[];reviews:{reviewer_agent:string;content:string}[]};
+const marks:Record<string,string>={jarvis:"J",friday:"F",karen:"K",ultron:"U",vision:"V",edith:"E"};
+async function api<T>(path:string,init?:RequestInit):Promise<T>{
+ const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})}});
+ const body=await response.json().catch(()=>({detail:response.statusText}));
+ if(!response.ok)throw new Error(body.detail||body.error||"Request failed");
+ return body as T;
+}
+export default function App(){
+ const [agents,setAgents]=useState<Agent[]>([]),[active,setActive]=useState("jarvis");
+ const [tab,setTab]=useState<"chat"|"council">("chat"),[conversation,setConversation]=useState<Conversation|null>(null);
+ const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
+ const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false);
+ const [provider,setProvider]=useState("gemini"),[model,setModel]=useState("gemini-2.5-flash"),[baseUrl,setBaseUrl]=useState(""),[temperature,setTemperature]=useState("0.4");
+ const [conversations,setConversations]=useState<Conversation[]>([]);
+ const [brief,setBrief]=useState(""),[participants,setParticipants]=useState<string[]>(["jarvis","friday","vision"]);
+ const [councilResult,setCouncilResult]=useState<CouncilResult|null>(null);
+ const selected=agents.find(a=>a.id===active),configured=Boolean(selected?.model_config);
+ const names=useMemo(()=>Object.fromEntries(agents.map(a=>[a.id,a.name])),[agents]);
+ useEffect(()=>{api<Agent[]>("/agents").then(setAgents).catch(e=>setError(e.message));},[]);
+ useEffect(()=>{
+  setConversation(null);setMessages([]);
+  const a=agents.find(x=>x.id===active);
+  if(a?.model_config){setProvider(a.model_config.provider);setModel(a.model_config.model);setBaseUrl(a.model_config.base_url||"");setTemperature(String(a.model_config.temperature));}
+  else{setProvider("gemini");setModel("gemini-2.5-flash");setBaseUrl("");setTemperature("0.4");}
+  api<Conversation[]>("/agents/"+active+"/conversations").then(setConversations).catch(()=>setConversations([]));
+ },[active,agents.length]);
+ async function newConversation(){
+  setError("");try{const c=await api<Conversation>("/agents/"+active+"/conversations",{method:"POST",body:JSON.stringify({title:"New conversation"})});setConversation(c);setMessages([]);setConversations(old=>[c,...old]);}catch(e){setError((e as Error).message);}
+ }
+ async function openConversation(c:Conversation){
+  setError("");setConversation(c);try{setMessages(await api<Message[]>("/agents/"+active+"/conversations/"+c.id+"/messages"));}catch(e){setError((e as Error).message);}
+ }
+ async function send(){
+  if(!draft.trim()||busy)return;if(!configured){setConfigOpen(true);setError("Configure a model for this agent before chatting.");return;}
+  setBusy(true);setError("");const text=draft;setDraft("");
+  try{
+   let current=conversation;
+   if(!current){current=await api<Conversation>("/agents/"+active+"/conversations",{method:"POST",body:JSON.stringify({title:text.slice(0,60)})});setConversation(current);setConversations(old=>[current!,...old]);}
+   setMessages(old=>[...old,{role:"user",content:text}]);
+   const result=await api<{reply:string;provider:string;model:string}>("/agents/"+active+"/conversations/"+current.id+"/messages",{method:"POST",body:JSON.stringify({content:text})});
+   setMessages(old=>[...old,{role:"assistant",content:result.reply,provider:result.provider,model:result.model}]);
+  }catch(e){setError((e as Error).message);setDraft(text);}finally{setBusy(false);}
+ }
+ async function saveModel(){
+  setBusy(true);setError("");
+  try{const config=await api<Agent["model_config"]>("/agents/"+active+"/model",{method:"PUT",body:JSON.stringify({provider,model,base_url:baseUrl||null,temperature:Number(temperature)})});setAgents(old=>old.map(a=>a.id===active?{...a,model_config:config}:a));setConfigOpen(false);}
+  catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
+ async function startCouncil(){
+  if(!brief.trim()||!participants.length)return;setBusy(true);setError("");setCouncilResult(null);
+  try{const c=await api<{id:string}>("/councils",{method:"POST",body:JSON.stringify({brief,participants})});setCouncilResult(await api<CouncilResult>("/councils/"+c.id+"/run",{method:"POST"}));}
+  catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
+ const toggle=(id:string)=>setParticipants(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+ return <div className="shell">
+  <aside className="rail"><div className="brand-mark">◈</div><div className="rail-label">AGENTS</div>
+   {agents.map(a=><button key={a.id} className={"agent-orb "+(active===a.id?"active":"")} title={a.name} onClick={()=>{setActive(a.id);setTab("chat");}}>{marks[a.id]||"•"}</button>)}
+   <div className="rail-spacer"/><button className={"rail-action "+(tab==="council"?"active":"")} onClick={()=>setTab("council")} title="Council">◎</button><div className="rail-foot">LOCAL</div>
+  </aside>
+  <main className="main">
+   <header className="topbar"><div><div className="eyebrow">JARVIS ECOSYSTEM / {tab==="chat"?"PRIVATE CHANNEL":"COLLABORATION"}</div><div className="top-title">{tab==="chat"?(selected?.name||"JARVIS"):"The Council"}</div></div><div className="top-actions"><span className="status-dot"/><span className="status-text">LOCAL RUNTIME</span><button className="quiet-button" onClick={()=>setConfigOpen(true)}>Model settings</button></div></header>
+   {error&&<div className="error-banner">{error}<button onClick={()=>setError("")}>×</button></div>}
+   {tab==="chat"?<div className="chat-layout">
+    <section className="conversation-list"><button className="new-chat" onClick={newConversation}>＋ New conversation</button><div className="list-heading">RECENT</div>
+     {conversations.map(c=><button key={c.id} className={"conversation-link "+(conversation?.id===c.id?"selected":"")} onClick={()=>openConversation(c)}>{c.title}</button>)}
+     <div className="agent-note"><span className="mini-dot"/> {selected?.purpose}</div>
+    </section>
+    <section className="chat-stage">
+     {!conversation&&!messages.length?<div className="welcome"><div className="reactor"><div className="reactor-core"/><div className="reactor-ring ring-one"/><div className="reactor-ring ring-two"/><div className="reactor-cross"/></div><div className="welcome-kicker">SYSTEM ONLINE · {selected?.name||"JARVIS"}</div><h1>What are we working on?</h1><p>{selected?.purpose||"Your personal AI ecosystem."}</p>{!configured&&<button className="primary-button" onClick={()=>setConfigOpen(true)}>Connect this agent's model</button>}</div>
+      :<div className="messages">{messages.map((m,i)=><div key={i} className={"message "+m.role}><div className="message-label">{m.role==="assistant"?(selected?.name||"AGENT"):"YOU"} {m.model&&<span>· {m.provider} / {m.model}</span>}</div><div className="message-content">{m.content}</div></div>)}{busy&&<div className="thinking"><span/><span/><span/> {selected?.name} is thinking</div>}</div>}
+     <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={"Message "+(selected?.name||"JARVIS")+"..."} rows={1}/><button className="send-button" disabled={busy||!draft.trim()} onClick={send}>↑</button></div><div className="composer-hint">ENTER TO SEND · SHIFT + ENTER FOR NEW LINE · PRIVATE AGENT CONTEXT</div></div>
+    </section>
+   </div>:<section className="council-page">
+    <div className="council-intro"><div className="eyebrow">MULTI-AGENT SESSION</div><h1>Bring the minds together.</h1><p>Each agent proposes independently. Only after proposals are saved does blind peer review begin.</p></div>
+    <div className="council-card"><label>PROJECT BRIEF<textarea value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Describe the problem, goal, constraints and what a successful outcome looks like..."/></label><div className="list-heading">SELECT PARTICIPANTS</div>
+     <div className="participant-grid">{agents.map(a=><label key={a.id} className={"participant "+(participants.includes(a.id)?"chosen":"")}><input type="checkbox" checked={participants.includes(a.id)} onChange={()=>toggle(a.id)}/><span className="participant-mark">{marks[a.id]}</span><span><b>{a.name}</b><small>{a.model_config?a.model_config.provider+" · "+a.model_config.model:"Model not configured"}</small></span></label>)}</div>
+     <button className="primary-button" disabled={busy||!brief.trim()||!participants.length} onClick={startCouncil}>{busy?"Convening agents…":"Convene Council →"}</button>
+    </div>
+    {councilResult&&<div className="council-results"><div className="result-head"><span className="status-dot"/> COUNCIL PHASE: {councilResult.council.phase.toUpperCase()}</div><h2>Independent proposals</h2>{councilResult.proposals.map((p,i)=><article className="proposal" key={i}><div className="message-label">{names[p.agent_id]||p.agent_id}</div><p>{p.content}</p></article>)}<h2>Blind peer reviews</h2>{councilResult.reviews.map((r,i)=><article className="proposal" key={i}><div className="message-label">{names[r.reviewer_agent]||r.reviewer_agent}</div><p>{r.content}</p></article>)}</div>}
+   </section>}
+  </main>
+  {configOpen&&<div className="modal-backdrop" onClick={()=>setConfigOpen(false)}><div className="settings-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setConfigOpen(false)}>×</button><div className="eyebrow">AGENT CONFIGURATION</div><h2>{selected?.name} model</h2><p>Choose this agent's model independently. Changing providers does not change its identity or conversation history.</p>
+   <label>PROVIDER<select value={provider} onChange={e=>{setProvider(e.target.value);setModel(e.target.value==="gemini"?"gemini-2.5-flash":"gpt-4o-mini");}}><option value="gemini">Gemini Developer API</option><option value="openai-compatible">OpenAI-compatible API</option></select></label>
+   <label>MODEL<input value={model} onChange={e=>setModel(e.target.value)} placeholder="Model identifier"/></label><label>BASE URL <small>(optional for compatible APIs)</small><input value={baseUrl} onChange={e=>setBaseUrl(e.target.value)} placeholder="https://provider.example/v1"/></label>
+   <label>TEMPERATURE<input type="number" min="0" max="2" step="0.1" value={temperature} onChange={e=>setTemperature(e.target.value)}/></label>
+   <div className="key-note">API keys stay on the machine in environment variables: GEMINI_API_KEY or OPENAI_COMPATIBLE_API_KEY. Google AI Pro is not itself a Gemini API key.</div>
+   <button className="primary-button full" disabled={busy||!model.trim()} onClick={saveModel}>{busy?"Saving…":"Save model configuration"}</button>
+  </div></div>}
+ </div>;
+}
