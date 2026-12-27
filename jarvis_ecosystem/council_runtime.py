@@ -9,7 +9,7 @@ class CouncilOrchestrator:
     """Runs isolated proposals first, then anonymised peer review in parallel."""
     def __init__(self, store: Store, runtime: AgentRuntime):
         self.store, self.runtime, self.council = store, runtime, Council(store)
-        self.store.db.execute("""
+        self.store.db.executescript("""
         CREATE TABLE IF NOT EXISTS council_debates(
           id TEXT PRIMARY KEY,council_id TEXT NOT NULL,round_number INTEGER NOT NULL,
           agent_id TEXT NOT NULL,content TEXT NOT NULL,created_at REAL NOT NULL,
