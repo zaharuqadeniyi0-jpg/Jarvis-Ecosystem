@@ -1,0 +1,22 @@
+import pytest
+from jarvis_ecosystem.core import Council, Phase, Store
+from jarvis_ecosystem.models import ModelConfig, ModelReply
+from jarvis_ecosystem.runtime import AgentRuntime
+from jarvis_ecosystem.council_runtime import CouncilOrchestrator
+
+class FakeCouncilProvider:
+ async def complete(self,config,messages):
+  prompt=messages[-1]["content"]
+  return ModelReply("analysis by "+config.model+" :: "+prompt[:60],config.provider,config.model,{})
+
+@pytest.mark.asyncio
+async def test_council_generates_isolated_proposals_then_anonymous_reviews(tmp_path):
+ store=Store(tmp_path/"council.sqlite");runtime=AgentRuntime(store);runtime.set_provider("fake",FakeCouncilProvider())
+ for agent in ["jarvis","vision","friday"]:
+  runtime.configure(agent,ModelConfig("fake",agent+"-model"))
+ session=Council(store).create("Design a safe autonomous assistant",["jarvis","vision","friday"])
+ result=await CouncilOrchestrator(store,runtime).run_independent_and_review(session["id"])
+ assert result["council"]["phase"]==Phase.DEBATE.value
+ assert len(result["proposals"])==3
+ assert len(result["reviews"])==3
+ assert all("Proposal 1" in r["content"] or "Proposal 2" in r["content"] or "Proposal 3" in r["content"] for r in result["reviews"])
