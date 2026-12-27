@@ -91,7 +91,7 @@ class Guardian:
 
 @dataclass
 class Tool:
- name:str; risk:Risk; handler:Callable[...,Any]; agents:tuple[str,...]=()
+ name:str; risk:Risk; handler:Callable[...,Any]; agents:tuple[str,...]=(); description:str=""; parameters:dict[str,Any]|None=None
 class ToolGateway:
  def __init__(self,store:Store,guardian:Guardian):self.store=store;self.guardian=guardian;self.tools:dict[str,Tool]={}
  def register(self,t:Tool):self.tools[t.name]=t
