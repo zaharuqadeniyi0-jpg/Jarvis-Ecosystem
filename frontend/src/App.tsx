@@ -33,8 +33,8 @@ export default function App(){
   api<Conversation[]>("/agents/"+active+"/conversations").then(setConversations).catch(()=>setConversations([]));
  },[active,agents.length]);
  async function refreshPending(){try{setPendingActions(await api<PendingAction[]>("/guardian/pending"));}catch{setPendingActions([]);}}
- async function approvePending(id:string){setBusy(true);setError("");try{await api("/guardian/pending/"+id+"/approve",{method:"POST"});await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- async function rejectPending(id:string){setBusy(true);setError("");try{await api("/guardian/pending/"+id+"/reject",{method:"POST"});await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function approvePending(id:string){setBusy(true);setError("");try{const result=await api<{success:boolean;result?:unknown}>("/guardian/pending/"+id+"/approve",{method:"POST"});setMessages(old=>[...old,{role:"assistant",content:"Owner-approved action result: "+JSON.stringify(result.result??result)}]);await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ async function rejectPending(id:string){setBusy(true);setError("");try{await api("/guardian/pending/"+id+"/reject",{method:"POST"});setMessages(old=>[...old,{role:"assistant",content:"The requested action was rejected. No change was made."}]);await refreshPending();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function newConversation(){
   setError("");try{const c=await api<Conversation>("/agents/"+active+"/conversations",{method:"POST",body:JSON.stringify({title:"New conversation"})});setConversation(c);setMessages([]);setConversations(old=>[c,...old]);}catch(e){setError((e as Error).message);}
  }
