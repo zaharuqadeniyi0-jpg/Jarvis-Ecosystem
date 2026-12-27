@@ -146,7 +146,7 @@ class AgentRuntime:
         ).fetchall()
         return [dict(r) | {"usage": json.loads(r["usage_json"]) if r["usage_json"] else {}} for r in reversed(rows)]
 
-    async def chat(self, conversation_id: str, agent_id: str, user_text: str) -> dict[str, Any]:
+    async def chat(self, conversation_id: str, agent_id: str, user_text: str, task_id: str | None = None) -> dict[str, Any]:
         if agent_id not in AGENTS:
             raise ValueError("Unknown agent")
         if not user_text.strip() or len(user_text) > 20000:
@@ -170,7 +170,7 @@ class AgentRuntime:
         messages.append({"role": "user", "content": user_text})
         config = ModelConfig(provider_name, config_data["model"], config_data.get("base_url"), float(config_data["temperature"]))
         tool_schemas = self.tool_schemas(agent_id)
-        task_id = str(uuid.uuid4())
+        task_id = task_id or str(uuid.uuid4())
         tool_step = 0
         approval_pending = False
         reply = None
@@ -213,7 +213,7 @@ class AgentRuntime:
         self.store.db.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conversation_id))
         self.store.db.commit()
         self.store.audit("conversation.turn_completed", {"conversation_id": conversation_id, "agent_id": agent_id, "provider": reply.provider, "model": reply.model, "tool_calls": tool_step})
-        return {"conversation_id": conversation_id, "agent_id": agent_id, "task_type": task_type, "reply": final_text, "provider": reply.provider, "model": reply.model, "usage": reply.usage, "tool_calls": tool_step}
+        return {"conversation_id": conversation_id, "agent_id": agent_id, "task_id": task_id, "task_type": task_type, "reply": final_text, "provider": reply.provider, "model": reply.model, "usage": reply.usage, "tool_calls": tool_step}
 
     @staticmethod
     def _provider_from_env(name: str, base_url: str | None) -> ModelProvider:
