@@ -7,7 +7,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - SQLite WAL persistence for agent-private memories, per-agent conversations, Council sessions, proposals and hash-chained audit events.
 - Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and stricter handling of untrusted external context.
 - Model function calling through the Tool Gateway, with per-agent schemas, bounded tool hops, and tool results explicitly marked untrusted.
-- Read-only workspace listing and UTF-8 file-reading tools constrained to the configured JARVIS workspace root.
+- Workspace listing and UTF-8 file reading constrained to the configured root, plus create-only file writing that waits for explicit owner approval and never overwrites existing files.
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations.
 - OpenAI-compatible and Gemini Developer API adapters.
@@ -34,7 +34,7 @@ For compatible providers:
 
 Create a conversation with `POST /agents/{agent_id}/conversations`, send a message to `POST /agents/{agent_id}/conversations/{conversation_id}/messages`, and list prior conversations with `GET /agents/{agent_id}/conversations`.
 
-To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals and anonymised peer reviews, then leaves the session in the debate phase.
+For file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file. New-file writes appear in the owner approval queue; approve or reject them in the UI. Existing files cannot be overwritten by this tool.\n\nTo convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals and anonymised peer reviews, then leaves the session in the debate phase.
 
 ## Run locally
 Python 3.11+ and Node.js 20+.
