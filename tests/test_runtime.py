@@ -5,7 +5,7 @@ from jarvis_ecosystem.runtime import AgentRuntime
 
 class FakeProvider:
  def __init__(self):self.calls=[]
- async def complete(self,config,messages):
+ async def complete(self,config,messages,tools=None):
   self.calls.append((config,messages))
   return ModelReply("reply from "+config.model,config.provider,config.model,{"total_tokens":2})
 
