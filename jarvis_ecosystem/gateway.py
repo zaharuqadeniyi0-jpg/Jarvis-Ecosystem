@@ -76,10 +76,13 @@ class ToolGateway(BaseToolGateway):
         row=self.store.db.execute("SELECT * FROM pending_actions WHERE pending_id=?",(pending_id,)).fetchone()
         if not row:raise KeyError("Pending action not found")
         if row["status"]!="pending":raise ValueError("Pending action is no longer awaiting approval")
+        claimed=self.store.db.execute("UPDATE pending_actions SET status='approving',updated_at=? WHERE pending_id=? AND status='pending'",(time.time(),pending_id))
+        self.store.db.commit()
+        if claimed.rowcount!=1:raise ValueError("Pending action was already claimed")
         args=json.loads(row["arguments_json"])
         approval=self.guardian.request(row["tool_name"],args)
         result=self.invoke(row["tool_name"],args,row["agent_id"],bool(row["external_context"]),approval.id,row["task_id"],row["step_id"])
-        status="executed" if result.get("success") else "failed"
+        status="executed" if result.get("success") else "unknown"
         self.store.db.execute("UPDATE pending_actions SET status=?,updated_at=? WHERE pending_id=?",(status,time.time(),pending_id))
         self.store.db.commit()
         self.store.audit("tool.owner_approval",{"pending_id":pending_id,"tool":row["tool_name"],"agent_id":row["agent_id"],"success":bool(result.get("success"))})
