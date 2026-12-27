@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";
+const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";\nlet ownerToken = sessionStorage.getItem("jarvis-owner-token") || "";
 type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null};
 type Message = {role:string;content:string;provider?:string;model?:string};
 type Conversation = {id:string;title:string};
 type CouncilResult = {council:{id:string;phase:string};proposals:{agent_id:string;content:string}[];reviews:{reviewer_agent:string;content:string}[]};
 const marks:Record<string,string>={jarvis:"J",friday:"F",karen:"K",ultron:"U",vision:"V",edith:"E"};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{
- const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})}});
+ const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(ownerToken?{"X-Jarvis-Token":ownerToken}:{}),...(init?.headers||{})}});
  const body=await response.json().catch(()=>({detail:response.statusText}));
  if(!response.ok)throw new Error(body.detail||body.error||"Request failed");
  return body as T;
@@ -15,7 +15,7 @@ export default function App(){
  const [agents,setAgents]=useState<Agent[]>([]),[active,setActive]=useState("jarvis");
  const [tab,setTab]=useState<"chat"|"council">("chat"),[conversation,setConversation]=useState<Conversation|null>(null);
  const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
- const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false);
+ const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false),[token,setToken]=useState(ownerToken);
  const [provider,setProvider]=useState("gemini"),[model,setModel]=useState("gemini-2.5-flash"),[baseUrl,setBaseUrl]=useState(""),[temperature,setTemperature]=useState("0.4");
  const [conversations,setConversations]=useState<Conversation[]>([]);
  const [brief,setBrief]=useState(""),[participants,setParticipants]=useState<string[]>(["jarvis","friday","vision"]);
@@ -89,7 +89,7 @@ export default function App(){
    <label>PROVIDER<select value={provider} onChange={e=>{setProvider(e.target.value);setModel(e.target.value==="gemini"?"gemini-2.5-flash":"gpt-4o-mini");}}><option value="gemini">Gemini Developer API</option><option value="openai-compatible">OpenAI-compatible API</option></select></label>
    <label>MODEL<input value={model} onChange={e=>setModel(e.target.value)} placeholder="Model identifier"/></label><label>BASE URL <small>(optional for compatible APIs)</small><input value={baseUrl} onChange={e=>setBaseUrl(e.target.value)} placeholder="https://provider.example/v1"/></label>
    <label>TEMPERATURE<input type="number" min="0" max="2" step="0.1" value={temperature} onChange={e=>setTemperature(e.target.value)}/></label>
-   <div className="key-note">API keys stay on the machine in environment variables: GEMINI_API_KEY or OPENAI_COMPATIBLE_API_KEY. Google AI Pro is not itself a Gemini API key.</div>
+   <label>OWNER TOKEN <small>(only if JARVIS_OWNER_TOKEN is configured)</small><input type="password" value={token} onChange={e=>{setToken(e.target.value);ownerToken=e.target.value;sessionStorage.setItem("jarvis-owner-token",e.target.value);}} placeholder="Optional local owner token"/></label><div className="key-note">API keys stay on the machine in environment variables: GEMINI_API_KEY or OPENAI_COMPATIBLE_API_KEY. Google AI Pro is not itself a Gemini API key.</div>
    <button className="primary-button full" disabled={busy||!model.trim()} onClick={saveModel}>{busy?"Saving…":"Save model configuration"}</button>
   </div></div>}
  </div>;
