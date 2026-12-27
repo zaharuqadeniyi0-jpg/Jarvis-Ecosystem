@@ -170,6 +170,9 @@ def submit(cid:str,body:Proposal):
 def proposals(cid:str):
  try:return council.proposals(cid)
  except (KeyError,ValueError) as e:raise HTTPException(400,str(e)) from e
+@app.get("/guardian/status")
+def guardian_status():return {"stopped":guardian.stopped}
+
 @app.get("/guardian/pending")
 def pending_actions():
  return gateway.pending_actions()
