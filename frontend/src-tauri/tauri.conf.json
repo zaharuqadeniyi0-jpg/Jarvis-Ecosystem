@@ -28,8 +28,14 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "category": "Utility",
-    "shortDescription": "Independent AI agents and Council workspace"
+    "shortDescription": "Independent AI agents and Council workspace",
+    "externalBin": [
+      "binaries/jarvis-api"
+    ]
   }
 }
