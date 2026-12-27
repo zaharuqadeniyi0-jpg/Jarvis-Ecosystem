@@ -56,7 +56,7 @@ class Workspace:
         return {"created":True,"path":str(target.relative_to(self.root)).replace("\\","/"),"bytes":target.stat().st_size}
 
     def update_file(self, path: str, content: str, expected_sha256: str) -> dict[str, Any]:
-        import hashlib, os, tempfile
+        import hashlib, os, tempfile, time
         target=self._resolve(path)
         if not target.exists() or not target.is_file():
             raise ValueError("Workspace file does not exist")
