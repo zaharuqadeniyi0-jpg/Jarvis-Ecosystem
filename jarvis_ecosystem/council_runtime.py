@@ -111,8 +111,9 @@ class CouncilOrchestrator:
         if not row:raise KeyError("Council assignment not found")
         if row["status"] not in {"failed","blocked"}:raise ValueError("Only failed or blocked assignments can be retried")
         if row["task_id"]:
-            pending=self.store.db.execute("SELECT COUNT(*) AS n FROM pending_actions WHERE task_id=? AND status IN ('pending','approving')",(row["task_id"],)).fetchone()["n"]
-            if pending:raise ValueError("Resolve pending owner approvals before retrying")
+            states=[r["status"] for r in self.store.db.execute("SELECT status FROM pending_actions WHERE task_id=?",(row["task_id"],))]
+            if any(s in {"pending","approving"} for s in states):raise ValueError("Resolve pending owner approvals before retrying")
+            if "unknown" in states:raise ValueError("An earlier action has ambiguous execution state; reconcile it before retrying")
         task_id=assignment_id+":retry:"+str(uuid.uuid4())
         self.store.db.execute("UPDATE council_assignments SET status='queued',task_id=?,result_json=NULL,updated_at=? WHERE id=?",(task_id,time.time(),assignment_id))
         self.store.db.commit()
