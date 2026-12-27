@@ -5,7 +5,7 @@ from jarvis_ecosystem.runtime import AgentRuntime
 from jarvis_ecosystem.council_runtime import CouncilOrchestrator
 
 class FakeCouncilProvider:
- async def complete(self,config,messages):
+ async def complete(self,config,messages,tools=None):
   prompt=messages[-1]["content"]
   return ModelReply("analysis by "+config.model+" :: "+prompt,config.provider,config.model,{})
 
