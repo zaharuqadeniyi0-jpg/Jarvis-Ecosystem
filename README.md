@@ -7,6 +7,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - SQLite WAL persistence for agent-private memories, per-agent conversations, Council sessions, proposals and hash-chained audit events.
 - Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and stricter handling of untrusted external context.
 - Model function calling through the Tool Gateway, with per-agent schemas, bounded tool hops, and tool results explicitly marked untrusted.
+- JARVIS/FRIDAY allowlisted desktop app and HTTP(S) browser-launch tools, gated by owner approval.
 - Workspace listing and UTF-8 file reading constrained to the configured root, plus create-only file writing and hash-checked file updates that wait for explicit owner approval; updates create backups.
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations, plus task-aware model routing with per-agent overrides for fast, reasoning, research, coding, security and creative tasks.
