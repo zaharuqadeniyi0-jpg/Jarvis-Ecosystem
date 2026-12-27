@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from .core import AGENTS, Council, Phase, Guardian, Risk, Store, ToolGateway, Tool, Trust
+from .core import AGENTS, Council, Phase, Guardian, Risk, Store, Tool, Trust
+from .gateway import ToolGateway
 from .models import ModelConfig, ProviderError
 from .runtime import AgentRuntime
 
@@ -93,6 +94,6 @@ def resume():guardian.resume();store.audit("guardian.resumed",{"source":"owner_a
 @app.post("/tools/{name:path}")
 def invoke(name:str,body:ToolCall):
  if body.agent_id not in AGENTS:raise HTTPException(400,"Unknown agent")
- result=gateway.invoke(name,body.arguments,body.agent_id,body.external_context,body.approval_id)
+ result=gateway.invoke(name,body.arguments,body.agent_id,body.external_context,body.approval_id,body.task_id,body.step_id)
  if result.get("error")=="unknown tool":raise HTTPException(404,result["error"])
  return result
