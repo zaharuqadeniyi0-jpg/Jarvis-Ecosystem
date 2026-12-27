@@ -142,7 +142,13 @@ def list_tools():return [{"name":t.name,"risk":t.risk.value,"allowed_agents":lis
 def create_council(body:CouncilCreate):
  try:return council.create(body.brief,body.participants)
  except ValueError as e:raise HTTPException(400,str(e)) from e
-@app.post("/councils/{cid}/run")\nasync def run_council(cid:str):\n try:return await council_runtime.run_independent_and_review(cid)\n except KeyError as e:raise HTTPException(404,str(e)) from e\n except ValueError as e:raise HTTPException(400,str(e)) from e\n except ProviderError as e:raise HTTPException(503,str(e)) from e\n@app.get("/councils/{cid}")
+@app.post("/councils/{cid}/run")
+async def run_council(cid:str):
+ try:return await council_runtime.run_independent_and_review(cid)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+ except ProviderError as e:raise HTTPException(503,str(e)) from e
+@app.get("/councils/{cid}")
 def get_council(cid:str):
  try:return council.get(cid)
  except KeyError as e:raise HTTPException(404,str(e)) from e
