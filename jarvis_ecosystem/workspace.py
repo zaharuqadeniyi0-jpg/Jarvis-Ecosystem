@@ -70,6 +70,9 @@ class Workspace:
             raise ValueError("Updated file exceeds the 100 KB write limit")
         backup_dir=self.root/".jarvis-backups"
         backup_dir.mkdir(exist_ok=True)
+        backup_dir=backup_dir.resolve()
+        if not backup_dir.is_relative_to(self.root):
+            raise ValueError("Backup directory escapes the configured workspace")
         backup_name=hashlib.sha256((str(target.relative_to(self.root))+str(time.time_ns())).encode()).hexdigest()[:20]+".bak"
         backup=backup_dir/backup_name
         backup.write_bytes(current)
