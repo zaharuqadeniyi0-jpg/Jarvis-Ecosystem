@@ -32,9 +32,9 @@ class ToolGateway(BaseToolGateway):
     def invoke(self,name:str,args:dict[str,Any],agent_id:str,external:bool=False,
                approval_id:str|None=None,task_id:str|None=None,step_id:str|None=None)->dict[str,Any]:
         spec=self.tools.get(name)
-        if name.startswith("memory."):
+        if name.startswith(("memory.","agents.")):
             if "agent_id" in args and args["agent_id"]!=agent_id:
-                return {"success":False,"error":"agent memory is private to its owner"}
+                return {"success":False,"error":"agent-scoped tools cannot act as another agent"}
             args={**args,"agent_id":agent_id}
         if not spec:return {"success":False,"error":"unknown tool"}
         needs_ledger=spec.risk.value in {"consequential","irreversible"}
