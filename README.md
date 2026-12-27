@@ -9,7 +9,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Model function calling through the Tool Gateway, with per-agent schemas, bounded tool hops, and tool results explicitly marked untrusted.
 - Workspace listing and UTF-8 file reading constrained to the configured root, plus create-only file writing and hash-checked file updates that wait for explicit owner approval; updates create backups.
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
-- Per-agent model configuration and persistent, isolated conversations.
+- Per-agent model configuration and persistent, isolated conversations, plus task-aware model routing with per-agent overrides for fast, reasoning, research, coding, security and creative tasks.
 - OpenAI-compatible, Gemini Developer API, and local Ollama adapters (including function calling).
 - Persistent agent-to-agent invitations with accept, decline or reschedule responses.
 - Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review followed by two structured debate rounds that retain dissent.
