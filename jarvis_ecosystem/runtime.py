@@ -18,6 +18,11 @@ class AgentRuntime:
           agent_id TEXT PRIMARY KEY, provider TEXT NOT NULL, model TEXT NOT NULL,
           base_url TEXT, temperature REAL NOT NULL DEFAULT 0.4, updated_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS agent_model_routes(
+          agent_id TEXT NOT NULL, task_type TEXT NOT NULL, provider TEXT NOT NULL,
+          model TEXT NOT NULL, base_url TEXT, temperature REAL NOT NULL DEFAULT 0.4,
+          updated_at REAL NOT NULL, PRIMARY KEY(agent_id,task_type)
+        );
         CREATE TABLE IF NOT EXISTS conversations(
           id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, title TEXT NOT NULL,
           created_at REAL NOT NULL, updated_at REAL NOT NULL
@@ -71,6 +76,44 @@ class AgentRuntime:
         self.store.audit("agent.model_configured", {"agent_id": agent_id, "provider": config.provider, "model": config.model})
         return self.get_config(agent_id)
 
+    @staticmethod
+    def classify_task(text: str) -> str:
+        value=text.lower()
+        if any(k in value for k in ("vulnerability","pentest","penetration test","security audit","threat model","incident response")):
+            return "security"
+        if any(k in value for k in ("research","sources","latest","compare evidence","investigate","osint")):
+            return "research"
+        if any(k in value for k in ("code","debug","build","implement","script","program","refactor","write a file")):
+            return "coding"
+        if any(k in value for k in ("architecture","strategy","reason through","mathematics","prove","design a system")):
+            return "reasoning"
+        return "fast"
+
+    def configure_route(self,agent_id:str,task_type:str,config:ModelConfig)->dict[str,Any]:
+        if agent_id not in AGENTS:raise ValueError("Unknown agent")
+        if task_type not in {"fast","reasoning","research","coding","security","creative"}:
+            raise ValueError("Unsupported task route")
+        if config.provider not in {"openai-compatible","gemini","ollama"}:
+            raise ValueError("Supported providers: openai-compatible, gemini, ollama")
+        if not config.model.strip() or len(config.model)>200:raise ValueError("Model name is required and must be at most 200 characters")
+        if not 0<=config.temperature<=2:raise ValueError("Temperature must be between 0 and 2")
+        self.store.db.execute(
+            "INSERT INTO agent_model_routes VALUES(?,?,?,?,?,?,?) ON CONFLICT(agent_id,task_type) DO UPDATE SET provider=excluded.provider,model=excluded.model,base_url=excluded.base_url,temperature=excluded.temperature,updated_at=excluded.updated_at",
+            (agent_id,task_type,config.provider,config.model,config.base_url,config.temperature,time.time())
+        )
+        self.store.db.commit()
+        self.store.audit("agent.model_route_configured",{"agent_id":agent_id,"task_type":task_type,"provider":config.provider,"model":config.model})
+        return self.get_routes(agent_id)[task_type]
+
+    def get_routes(self,agent_id:str)->dict[str,dict[str,Any]]:
+        if agent_id not in AGENTS:raise ValueError("Unknown agent")
+        rows=self.store.db.execute("SELECT task_type,provider,model,base_url,temperature,updated_at FROM agent_model_routes WHERE agent_id=?",(agent_id,)).fetchall()
+        return {r["task_type"]:dict(r) for r in rows}
+
+    def resolve_config(self,agent_id:str,task_type:str)->dict[str,Any]|None:
+        route=self.store.db.execute("SELECT agent_id,provider,model,base_url,temperature,updated_at FROM agent_model_routes WHERE agent_id=? AND task_type=?",(agent_id,task_type)).fetchone()
+        return dict(route) if route else self.get_config(agent_id)
+
     def get_config(self, agent_id: str) -> dict[str, Any] | None:
         row = self.store.db.execute("SELECT agent_id,provider,model,base_url,temperature,updated_at FROM agent_configs WHERE agent_id=?", (agent_id,)).fetchone()
         return dict(row) if row else None
@@ -111,7 +154,8 @@ class AgentRuntime:
         conv = self.store.db.execute("SELECT id FROM conversations WHERE id=? AND agent_id=?", (conversation_id, agent_id)).fetchone()
         if not conv:
             raise KeyError("Conversation not found for this agent")
-        config_data = self.get_config(agent_id)
+        task_type = self.classify_task(user_text)
+        config_data = self.resolve_config(agent_id,task_type)
         if not config_data:
             raise ProviderError(f"No model configured for {agent_id}. Configure a provider first.")
         provider_name = config_data["provider"]
@@ -169,7 +213,7 @@ class AgentRuntime:
         self.store.db.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conversation_id))
         self.store.db.commit()
         self.store.audit("conversation.turn_completed", {"conversation_id": conversation_id, "agent_id": agent_id, "provider": reply.provider, "model": reply.model, "tool_calls": tool_step})
-        return {"conversation_id": conversation_id, "agent_id": agent_id, "reply": final_text, "provider": reply.provider, "model": reply.model, "usage": reply.usage, "tool_calls": tool_step}
+        return {"conversation_id": conversation_id, "agent_id": agent_id, "task_type": task_type, "reply": final_text, "provider": reply.provider, "model": reply.model, "usage": reply.usage, "tool_calls": tool_step}
 
     @staticmethod
     def _provider_from_env(name: str, base_url: str | None) -> ModelProvider:
