@@ -34,7 +34,9 @@ For compatible providers:
 
 Create a conversation with `POST /agents/{agent_id}/conversations`, send a message to `POST /agents/{agent_id}/conversations/{conversation_id}/messages`, and list prior conversations with `GET /agents/{agent_id}/conversations`.
 
-For file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file. New-file writes appear in the owner approval queue; approve or reject them in the UI. Existing files cannot be overwritten by this tool.\n\nTo convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals and anonymised peer reviews, then leaves the session in the debate phase.
+For file operations, agents can list/read files under JARVIS_WORKSPACE and request creation of a new file. New-file writes appear in the owner approval queue; approve or reject them in the UI. Existing files cannot be overwritten by this tool.
+
+To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals and anonymised peer reviews, then leaves the session in the debate phase.
 
 ## Run locally
 Python 3.11+ and Node.js 20+.
