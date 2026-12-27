@@ -93,3 +93,28 @@ class GeminiProvider:
         except (httpx.HTTPError,KeyError,IndexError,ValueError) as exc:
             if isinstance(exc,ProviderError):raise
             raise ProviderError(f"Gemini request failed: {exc}") from exc
+
+class OllamaProvider:
+    """Local Ollama chat API adapter; no cloud API key required."""
+    def __init__(self, base_url: str = "http://127.0.0.1:11434", client: httpx.AsyncClient | None = None):
+        self.base_url=base_url.rstrip("/")
+        self.client=client or httpx.AsyncClient(timeout=httpx.Timeout(180.0,connect=5.0))
+
+    async def complete(self,config:ModelConfig,messages:list[dict[str,Any]],tools:list[dict[str,Any]]|None=None)->ModelReply:
+        payload:dict[str,Any]={"model":config.model,"messages":messages,"stream":False,"options":{"temperature":config.temperature}}
+        if tools:payload["tools"]=[{"type":"function","function":tool} for tool in tools]
+        try:
+            response=await self.client.post(self.base_url+"/api/chat",json=payload)
+            response.raise_for_status();data=response.json();message=data.get("message") or {}
+            calls=[]
+            for call in message.get("tool_calls") or []:
+                function=call.get("function") or {};args=function.get("arguments") or {}
+                if not isinstance(args,dict):raise ProviderError("Ollama tool arguments must be an object")
+                calls.append({"id":None,"name":function.get("name"),"arguments":args})
+            text=message.get("content") or ""
+            if not text and not calls:raise ProviderError("Ollama returned neither text nor tool calls")
+            usage={"prompt_tokens":data.get("prompt_eval_count",0),"completion_tokens":data.get("eval_count",0)}
+            return ModelReply(text,"ollama",config.model,usage,calls)
+        except (httpx.HTTPError,KeyError,ValueError) as exc:
+            if isinstance(exc,ProviderError):raise
+            raise ProviderError(f"Ollama request failed: {exc}") from exc
