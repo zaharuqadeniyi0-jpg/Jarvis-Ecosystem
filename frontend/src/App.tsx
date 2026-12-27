@@ -5,7 +5,7 @@ type Agent = {id:string;name:string;purpose:string;model_config?:{provider:strin
 type Message = {role:string;content:string;provider?:string;model?:string};
 type Conversation = {id:string;title:string};
 type PendingAction = {pending_id:string;tool_name:string;arguments:Record<string,unknown>;agent_id:string;created_at:number};
-type CouncilResult = {council:{id:string;phase:string};proposals:{agent_id:string;content:string}[];reviews:{reviewer_agent:string;content:string}[]};
+type CouncilResult = {council:{id:string;phase:string};proposals:{agent_id:string;content:string}[];reviews:{reviewer_agent:string;content:string}[];debates:{round_number:number;agent_id:string;content:string}[]};
 const marks:Record<string,string>={jarvis:"J",friday:"F",karen:"K",ultron:"U",vision:"V",edith:"E"};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{
  const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(ownerToken?{"X-Jarvis-Token":ownerToken}:{}),...(init?.headers||{})}});
@@ -88,7 +88,7 @@ export default function App(){
      <div className="participant-grid">{agents.map(a=><label key={a.id} className={"participant "+(participants.includes(a.id)?"chosen":"")}><input type="checkbox" checked={participants.includes(a.id)} onChange={()=>toggle(a.id)}/><span className="participant-mark">{marks[a.id]}</span><span><b>{a.name}</b><small>{a.model_config?a.model_config.provider+" · "+a.model_config.model:"Model not configured"}</small></span></label>)}</div>
      <button className="primary-button" disabled={busy||!brief.trim()||!participants.length} onClick={startCouncil}>{busy?"Convening agents…":"Convene Council →"}</button>
     </div>
-    {councilResult&&<div className="council-results"><div className="result-head"><span className="status-dot"/> COUNCIL PHASE: {councilResult.council.phase.toUpperCase()}</div><h2>Independent proposals</h2>{councilResult.proposals.map((p,i)=><article className="proposal" key={i}><div className="message-label">{names[p.agent_id]||p.agent_id}</div><p>{p.content}</p></article>)}<h2>Blind peer reviews</h2>{councilResult.reviews.map((r,i)=><article className="proposal" key={i}><div className="message-label">{names[r.reviewer_agent]||r.reviewer_agent}</div><p>{r.content}</p></article>)}</div>}
+    {councilResult&&<div className="council-results"><div className="result-head"><span className="status-dot"/> COUNCIL PHASE: {councilResult.council.phase.toUpperCase()}</div><h2>Independent proposals</h2>{councilResult.proposals.map((p,i)=><article className="proposal" key={i}><div className="message-label">{names[p.agent_id]||p.agent_id}</div><p>{p.content}</p></article>)}<h2>Blind peer reviews</h2>{councilResult.reviews.map((r,i)=><article className="proposal" key={i}><div className="message-label">{names[r.reviewer_agent]||r.reviewer_agent}</div><p>{r.content}</p></article>)}<h2>Debate rounds</h2>{councilResult.debates.map((d,i)=><article className="proposal" key={i}><div className="message-label">ROUND {d.round_number} · {names[d.agent_id]||d.agent_id}</div><p>{d.content}</p></article>)}</div>}
    </section>}
   </main>
   {configOpen&&<div className="modal-backdrop" onClick={()=>setConfigOpen(false)}><div className="settings-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setConfigOpen(false)}>×</button><div className="eyebrow">AGENT CONFIGURATION</div><h2>{selected?.name} model</h2><p>Choose this agent's model independently. Changing providers does not change its identity or conversation history.</p>
