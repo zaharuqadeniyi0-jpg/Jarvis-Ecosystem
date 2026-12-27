@@ -12,7 +12,13 @@ type CouncilAssignment = {id:string;title:string;description:string;assigned_age
 type CouncilExecution = {council:{id:string;phase:string};assignments:CouncilAssignment[];decision?:{lead_agent:string;content:string}|null};
 const marks:Record<string,string>={jarvis:"J",friday:"F",karen:"K",ultron:"U",vision:"V",edith:"E"};
 async function api<T>(path:string,init?:RequestInit):Promise<T>{
- const response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(ownerToken?{"X-Jarvis-Token":ownerToken}:{}),...(init?.headers||{})}});
+ const method=(init?.method||"GET").toUpperCase();let response:Response|undefined;let lastError:unknown;
+ const attempts=method==="GET"?20:1;
+ for(let attempt=0;attempt<attempts;attempt++){
+  try{response=await fetch(API+path,{...init,headers:{"Content-Type":"application/json",...(ownerToken?{"X-Jarvis-Token":ownerToken}:{}),...(init?.headers||{})}});break;}
+  catch(error){lastError=error;if(attempt+1<attempts)await new Promise(resolve=>setTimeout(resolve,500));}
+ }
+ if(!response)throw lastError instanceof Error?lastError:new Error("JARVIS API is not available");
  const body=await response.json().catch(()=>({detail:response.statusText}));
  if(!response.ok)throw new Error(body.detail||body.error||"Request failed");
  return body as T;
