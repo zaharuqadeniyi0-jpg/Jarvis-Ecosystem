@@ -57,7 +57,7 @@ class AgentRuntime:
         if agent_id not in AGENTS:
             raise ValueError("Unknown agent")
         if config.provider not in {"openai-compatible", "gemini", "ollama"}:
-            raise ValueError("Supported providers: openai-compatible, gemini")
+            raise ValueError("Supported providers: openai-compatible, gemini, ollama")
         if not config.model.strip() or len(config.model) > 200:
             raise ValueError("Model name is required and must be at most 200 characters")
         if not 0 <= config.temperature <= 2:
