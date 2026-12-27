@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";
 let ownerToken = sessionStorage.getItem("jarvis-owner-token") || "";
-type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null};
+type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null;model_routes?:Record<string,{provider:string;model:string;base_url?:string;temperature:number}>};
 type Message = {role:string;content:string;provider?:string;model?:string;task_type?:string};
 type Conversation = {id:string;title:string};
 type PendingAction = {pending_id:string;tool_name:string;arguments:Record<string,unknown>;agent_id:string;created_at:number};
@@ -19,7 +19,7 @@ export default function App(){
  const [tab,setTab]=useState<"chat"|"council"|"inbox">("chat"),[conversation,setConversation]=useState<Conversation|null>(null);
  const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false),[token,setToken]=useState(ownerToken);
- const [provider,setProvider]=useState("gemini"),[model,setModel]=useState("gemini-2.5-flash"),[baseUrl,setBaseUrl]=useState(""),[temperature,setTemperature]=useState("0.4");
+ const [provider,setProvider]=useState("gemini"),[model,setModel]=useState("gemini-2.5-flash"),[baseUrl,setBaseUrl]=useState(""),[temperature,setTemperature]=useState("0.4"),[routeType,setRouteType]=useState("default");
  const [conversations,setConversations]=useState<Conversation[]>([]),[pendingActions,setPendingActions]=useState<PendingAction[]>([]),[inbox,setInbox]=useState<AgentMessage[]>([]),[rescheduleTimes,setRescheduleTimes]=useState<Record<string,string>>({});
  const [brief,setBrief]=useState(""),[participants,setParticipants]=useState<string[]>(["jarvis","friday","vision"]);
  const [councilResult,setCouncilResult]=useState<CouncilResult|null>(null);
@@ -58,9 +58,14 @@ export default function App(){
    setMessages(old=>[...old,{role:"assistant",content:result.reply,provider:result.provider,model:result.model,task_type:result.task_type}]);await refreshPending();
   }catch(e){setError((e as Error).message);setDraft(text);}finally{setBusy(false);}
  }
+ async function changeRoute(route:string){
+  setRouteType(route);
+  if(route==="default"){const config=agents.find(a=>a.id===active)?.model_config;if(config){setProvider(config.provider);setModel(config.model);setBaseUrl(config.base_url||"");setTemperature(String(config.temperature));}return;}
+  try{const routes=await api<Record<string,{provider:string;model:string;base_url?:string;temperature:number}>>("/agents/"+active+"/models/routes");const config=routes[route];if(config){setProvider(config.provider);setModel(config.model);setBaseUrl(config.base_url||"");setTemperature(String(config.temperature));}else{setProvider("gemini");setModel("gemini-2.5-flash");setBaseUrl("");setTemperature("0.4");}}catch(e){setError((e as Error).message);}
+ }
  async function saveModel(){
   setBusy(true);setError("");
-  try{const config=await api<Agent["model_config"]>("/agents/"+active+"/model",{method:"PUT",body:JSON.stringify({provider,model,base_url:baseUrl||null,temperature:Number(temperature)})});setAgents(old=>old.map(a=>a.id===active?{...a,model_config:config}:a));setConfigOpen(false);}
+  try{const endpoint=routeType==="default"?"/agents/"+active+"/model":"/agents/"+active+"/models/routes/"+routeType;const config=await api<{provider:string;model:string;base_url?:string;temperature:number}>(endpoint,{method:"PUT",body:JSON.stringify({provider,model,base_url:baseUrl||null,temperature:Number(temperature)})});setAgents(old=>old.map(a=>a.id===active?(routeType==="default"?{...a,model_config:config}:{...a,model_routes:{...(a.model_routes||{}),[routeType]:config}}):a));setConfigOpen(false);}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  async function startCouncil(){
@@ -101,7 +106,7 @@ export default function App(){
    </section>}
   </main>
   {configOpen&&<div className="modal-backdrop" onClick={()=>setConfigOpen(false)}><div className="settings-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setConfigOpen(false)}>×</button><div className="eyebrow">AGENT CONFIGURATION</div><h2>{selected?.name} model</h2><p>Choose this agent's model independently. Changing providers does not change its identity or conversation history.</p>
-   <label>PROVIDER<select value={provider} onChange={e=>{setProvider(e.target.value);setModel(e.target.value==="gemini"?"gemini-2.5-flash":e.target.value==="ollama"?"qwen3:4b":"gpt-4o-mini");if(e.target.value==="ollama")setBaseUrl("http://127.0.0.1:11434");else setBaseUrl("");}}><option value="gemini">Gemini Developer API</option><option value="openai-compatible">OpenAI-compatible API</option><option value="ollama">Ollama (local / offline)</option></select></label>
+   <label>APPLY MODEL TO<select value={routeType} onChange={e=>changeRoute(e.target.value)}><option value="default">Default / all un-routed tasks</option><option value="fast">Fast tasks</option><option value="reasoning">Deep reasoning</option><option value="research">Research / OSINT</option><option value="coding">Coding / implementation</option><option value="security">Cybersecurity</option><option value="creative">Creative tasks</option></select></label><label>PROVIDER<select value={provider} onChange={e=>{setProvider(e.target.value);setModel(e.target.value==="gemini"?"gemini-2.5-flash":e.target.value==="ollama"?"qwen3:4b":"gpt-4o-mini");if(e.target.value==="ollama")setBaseUrl("http://127.0.0.1:11434");else setBaseUrl("");}}><option value="gemini">Gemini Developer API</option><option value="openai-compatible">OpenAI-compatible API</option><option value="ollama">Ollama (local / offline)</option></select></label>
    <label>MODEL<input value={model} onChange={e=>setModel(e.target.value)} placeholder="Model identifier"/></label><label>BASE URL <small>(optional for compatible APIs)</small><input value={baseUrl} onChange={e=>setBaseUrl(e.target.value)} placeholder="https://provider.example/v1"/></label>
    <label>TEMPERATURE<input type="number" min="0" max="2" step="0.1" value={temperature} onChange={e=>setTemperature(e.target.value)}/></label>
    <label>OWNER TOKEN <small>(only if JARVIS_OWNER_TOKEN is configured)</small><input type="password" value={token} onChange={e=>{setToken(e.target.value);ownerToken=e.target.value;sessionStorage.setItem("jarvis-owner-token",e.target.value);}} placeholder="Optional local owner token"/></label><div className="key-note">Cloud API keys stay on the machine in environment variables: GEMINI_API_KEY or OPENAI_COMPATIBLE_API_KEY. Ollama runs locally and needs no cloud key. Google AI Pro is not itself a Gemini API key.</div>
