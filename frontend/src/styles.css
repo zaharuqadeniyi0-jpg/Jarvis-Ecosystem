@@ -72,3 +72,20 @@
 .sharingan-dock button span{font-size:16px;line-height:1;color:#f08a97}
 .sharingan-mode .composer-wrap{margin-bottom:24px}
 @media(max-width:700px){.focus-hud{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.focus-hud>div:nth-child(2){border-right:0}.focus-hud>div:nth-child(-n+2){border-bottom:1px solid #512631}.sharingan-dock{width:calc(100% - 16px);gap:0;padding:5px 3px;bottom:7px}.sharingan-dock button{flex:1;min-width:0;padding:7px 3px;font-size:7px}.sharingan-dock button span{font-size:14px}.sharingan-mode .chat-stage{padding-bottom:70px}}
+
+
+/* Independent agent task queue */
+.tasks-page{width:min(100%,1040px);margin:0 auto;padding:34px 36px 90px;overflow:auto}
+.tasks-page .council-intro{margin-bottom:22px}
+.tasks-page .council-card{display:grid;gap:14px;margin-bottom:26px}
+.tasks-page .council-card label{display:grid;gap:7px;color:#93a9c0;font-size:9px;letter-spacing:1px;font-weight:800}
+.tasks-page .council-card input,.tasks-page .council-card textarea{width:100%;border:1px solid #2b3d52;border-radius:8px;background:#0b1420;color:#e2edf8;padding:12px;font:inherit;font-size:12px;letter-spacing:0}
+.tasks-page .council-card textarea{min-height:120px;resize:vertical}
+.tasks-page .task-card{margin:10px 0}
+.tasks-page .task-card h3{margin:10px 0 7px;color:#e4edf7;font-size:14px}
+.tasks-page .task-card p{white-space:pre-wrap;line-height:1.6}
+.tasks-page .task-card small{display:block;color:#7890a8;font-size:9px;margin:10px 0}
+.tasks-page .task-card .quiet-button{margin-top:8px}
+.sharingan-mode .tasks-page .council-card,.sharingan-mode .tasks-page .task-card{background:#180f15;border-color:#542a35}
+.sharingan-mode .tasks-page .council-card input,.sharingan-mode .tasks-page .council-card textarea{background:#100b10;border-color:#59303a;color:#f7e7e9}
+@media(max-width:700px){.tasks-page{padding:22px 14px 90px}.tasks-page .council-card{padding:16px}}
