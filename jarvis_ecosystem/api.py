@@ -13,9 +13,10 @@ from .council_runtime import CouncilOrchestrator
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
 guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
-gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)}))
-gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS)))
-gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS)))
+gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)},tuple(AGENTS),"Read the local runtime status",{"type":"object","properties":{},"additionalProperties":False}))
+gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS),"Save a private memory for the calling agent",{"type":"object","properties":{"content":{"type":"string","description":"The fact or preference to remember"}},"required":["content"],"additionalProperties":False}))
+gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS),"Search the calling agent's private memory",{"type":"object","properties":{"query":{"type":"string","description":"Optional text to search for"}},"additionalProperties":False}))
+runtime.set_tool_gateway(gateway)
 app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 
