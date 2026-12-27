@@ -30,6 +30,10 @@ class ToolGateway(BaseToolGateway):
                external: bool = False, approval_id: str | None = None,
                task_id: str | None = None, step_id: str | None = None) -> dict[str, Any]:
         spec = self.tools.get(name)
+        if name.startswith("memory."):
+            if "agent_id" in args and args["agent_id"] != agent_id:
+                return {"success": False, "error": "agent memory is private to its owner"}
+            args = {**args, "agent_id": agent_id}
         if not spec:
             return {"success": False, "error": "unknown tool"}
         needs_ledger = spec.risk.value in {"consequential", "irreversible"}
