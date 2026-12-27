@@ -1,8 +1,9 @@
 from __future__ import annotations
-import os
+import os, hmac
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from .core import AGENTS, Council, Phase, Guardian, Risk, Store, Tool, Trust
 from .gateway import ToolGateway
@@ -15,7 +16,18 @@ guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS)))
 gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS)))
-app=FastAPI(title="JARVIS Ecosystem API",version="0.2.0")
+app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
+app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
+
+@app.middleware("http")
+async def owner_token_guard(request:Request, call_next):
+ token=os.environ.get("JARVIS_OWNER_TOKEN")
+ if token and request.method in {"POST","PUT","PATCH","DELETE"}:
+  supplied=request.headers.get("x-jarvis-token","")
+  if not hmac.compare_digest(token,supplied):
+   from fastapi.responses import JSONResponse
+   return JSONResponse(status_code=401,content={"detail":"Owner token required"})
+ return await call_next(request)
 
 class CouncilCreate(BaseModel):
  brief:str=Field(min_length=1,max_length=12000)
@@ -54,6 +66,10 @@ def get_agent_model(agent_id:str):
 def set_agent_model(agent_id:str,body:ModelConfigInput):
  try:return runtime.configure(agent_id,ModelConfig(body.provider,body.model,body.base_url,body.temperature))
  except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.get("/agents/{agent_id}/conversations")
+def list_conversations(agent_id:str,limit:int=50):
+ try:return runtime.list_conversations(agent_id,limit)
+ except ValueError as e:raise HTTPException(404,str(e)) from e
 @app.post("/agents/{agent_id}/conversations",status_code=201)
 def create_conversation(agent_id:str,body:ConversationCreate):
  try:return runtime.create_conversation(agent_id,body.title)
