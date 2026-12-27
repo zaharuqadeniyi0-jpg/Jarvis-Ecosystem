@@ -13,11 +13,13 @@ from .council_runtime import CouncilOrchestrator
 from .workspace import Workspace
 from .collaboration import AgentMessenger
 from .security_tools import WorkspaceSecurityScanner
+from .desktop_tools import DesktopTools
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
 workspace=Workspace()
 messenger=AgentMessenger(store)
 security_scanner=WorkspaceSecurityScanner(workspace)
+desktop=DesktopTools()
 guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store); council_runtime=CouncilOrchestrator(store,runtime)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)},tuple(AGENTS),"Read the local runtime status",{"type":"object","properties":{},"additionalProperties":False}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS),"Save a private memory for the calling agent",{"type":"object","properties":{"content":{"type":"string","description":"The fact or preference to remember"}},"required":["content"],"additionalProperties":False}))
@@ -30,6 +32,8 @@ gateway.register(Tool("agents.invite",Risk.REVERSIBLE,lambda agent_id,recipient,
 gateway.register(Tool("agents.inbox",Risk.READ,lambda agent_id,status=None:messenger.inbox(agent_id,status),tuple(AGENTS),"Read invitations and responses involving the calling agent",{"type":"object","properties":{"status":{"type":"string","enum":["pending","accepted","declined","reschedule_proposed"]}},"additionalProperties":False}))
 gateway.register(Tool("security.scan_file",Risk.READ,lambda path:security_scanner.scan_file(path),("karen","ultron"),"Run heuristic static security checks on a workspace source file",{"type":"object","properties":{"path":{"type":"string","description":"Relative workspace file path"}},"required":["path"],"additionalProperties":False}))
 gateway.register(Tool("security.scan_workspace",Risk.READ,lambda path=".":security_scanner.scan_workspace(path),("karen","ultron"),"Run bounded heuristic static security checks across the workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative folder path; use . for workspace root"}},"additionalProperties":False}))
+gateway.register(Tool("desktop.open_app",Risk.CONSEQUENTIAL,lambda app_id:desktop.open_app(app_id),("jarvis","friday"),"Open one of the explicitly allowlisted desktop applications; requires owner approval",{"type":"object","properties":{"app_id":{"type":"string","enum":["notepad","calculator","file-manager"]}},"required":["app_id"],"additionalProperties":False}))
+gateway.register(Tool("desktop.open_url",Risk.CONSEQUENTIAL,lambda url:desktop.open_url(url),("jarvis","friday"),"Open a public HTTP or HTTPS URL in the system browser; requires owner approval",{"type":"object","properties":{"url":{"type":"string","format":"uri"}},"required":["url"],"additionalProperties":False}))
 runtime.set_tool_gateway(gateway)
 app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
