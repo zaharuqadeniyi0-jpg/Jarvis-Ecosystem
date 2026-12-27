@@ -10,7 +10,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Workspace listing and UTF-8 file reading constrained to the configured root, plus create-only file writing that waits for explicit owner approval and never overwrites existing files.
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations.
-- OpenAI-compatible and Gemini Developer API adapters.
+- OpenAI-compatible, Gemini Developer API, and local Ollama adapters (including function calling).
 - Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review.
 - React/Vite interface for individual agent chat, model configuration and Council sessions.
 - FastAPI API, automated backend tests and frontend production build in GitHub Actions.
@@ -19,7 +19,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 Provider secrets are read from environment variables and are not stored in SQLite or returned by the API:
 - `GEMINI_API_KEY` for Gemini Developer API.
 - `OPENAI_COMPATIBLE_API_KEY` for OpenAI-compatible providers.
-- Optional `OPENAI_COMPATIBLE_BASE_URL` for a custom compatible endpoint.
+- Optional `OPENAI_COMPATIBLE_BASE_URL` for a custom compatible endpoint.\n- Optional `OLLAMA_BASE_URL` for a local Ollama server (defaults to `http://127.0.0.1:11434`).
 
 Google AI Pro is a consumer subscription, not itself a Gemini Developer API key. The current Gemini adapter uses the Gemini Developer API key route; consumer-subscription OAuth is not implemented.
 
@@ -27,7 +27,7 @@ Configure a model independently for each agent with `PUT /agents/{agent_id}/mode
 ```json
 {"provider":"gemini","model":"gemini-2.5-flash","temperature":0.4}
 ```
-For compatible providers:
+For local Ollama, select provider `ollama` and enter a model already installed in Ollama, such as `qwen3:4b`. It requires no cloud API key.\n\nFor compatible providers:
 ```json
 {"provider":"openai-compatible","model":"model-name","base_url":"https://provider.example/v1","temperature":0.4}
 ```
