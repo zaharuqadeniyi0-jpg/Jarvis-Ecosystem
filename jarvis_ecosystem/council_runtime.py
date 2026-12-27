@@ -10,6 +10,12 @@ class CouncilOrchestrator:
     def __init__(self, store: Store, runtime: AgentRuntime):
         self.store, self.runtime, self.council = store, runtime, Council(store)
         self.store.db.execute("""
+        CREATE TABLE IF NOT EXISTS council_debates(
+          id TEXT PRIMARY KEY,council_id TEXT NOT NULL,round_number INTEGER NOT NULL,
+          agent_id TEXT NOT NULL,content TEXT NOT NULL,created_at REAL NOT NULL,
+          UNIQUE(council_id,round_number,agent_id),
+          FOREIGN KEY(council_id) REFERENCES councils(id)
+        );
         CREATE TABLE IF NOT EXISTS council_reviews(
           id TEXT PRIMARY KEY,council_id TEXT NOT NULL,reviewer_agent TEXT NOT NULL,
           content TEXT NOT NULL,created_at REAL NOT NULL,
@@ -34,6 +40,42 @@ class CouncilOrchestrator:
             [{"role":"system","content":agent.prompt},{"role":"user","content":instruction}],
         )
         return reply.text
+
+    async def _run_debate_round(self, council_id: str, round_number: int) -> None:
+        session=self.council.get(council_id)
+        participants=session["participants"]
+        proposals=self.council.proposals(council_id)
+        reviews=[dict(r) for r in self.store.db.execute(
+            "SELECT reviewer_agent,content FROM council_reviews WHERE council_id=? ORDER BY created_at",(council_id,)
+        )]
+        previous=[dict(r) for r in self.store.db.execute(
+            "SELECT round_number,agent_id,content FROM council_debates WHERE council_id=? AND round_number<? ORDER BY round_number,created_at",
+            (council_id,round_number)
+        )]
+        existing={r["agent_id"] for r in self.store.db.execute(
+            "SELECT agent_id FROM council_debates WHERE council_id=? AND round_number=?",(council_id,round_number)
+        )}
+        todo=[agent for agent in participants if agent not in existing]
+        async def contribute(agent: str):
+            prompt=(
+                "COUNCIL DEBATE ROUND "+str(round_number)+"\nBRIEF:\n"+session["brief"]+
+                "\nPROPOSALS:\n"+json.dumps(proposals,ensure_ascii=False)+
+                "\nPEER REVIEWS:\n"+json.dumps(reviews,ensure_ascii=False)+
+                "\nEARLIER DEBATE:\n"+json.dumps(previous,ensure_ascii=False)+
+                "\nRespond as your own agent. State what you agree with, what you challenge, evidence or tests needed, "
+                "and your updated recommendation. Preserve unresolved dissent; do not pretend consensus."
+            )
+            return agent,await self._ask(agent,prompt)
+        results=await asyncio.gather(*(contribute(agent) for agent in todo),return_exceptions=True)
+        errors=[str(x) for x in results if isinstance(x,Exception)]
+        for item in results:
+            if not isinstance(item,Exception):
+                agent,content=item
+                self.store.db.execute("INSERT INTO council_debates VALUES(?,?,?,?,?,?)",
+                    (str(uuid.uuid4()),council_id,round_number,agent,content,time.time()))
+        self.store.db.commit()
+        if errors:
+            raise ProviderError("Some Council debate contributions failed; completed contributions are saved and retry is safe: "+" | ".join(errors))
 
     async def run_independent_and_review(self, council_id: str) -> dict[str, Any]:
         session = self.council.get(council_id)
@@ -91,6 +133,11 @@ class CouncilOrchestrator:
             if errors:
                 raise ProviderError("Some blind reviews failed; successful reviews are saved and retry is safe: " + " | ".join(errors))
             self.council.advance(council_id, Phase.DEBATE)
+            phase = Phase.DEBATE
+
+        if phase == Phase.DEBATE:
+            await self._run_debate_round(council_id,1)
+            await self._run_debate_round(council_id,2)
 
         final_session = self.council.get(council_id)
         saved_proposals = self.council.proposals(council_id) if final_session["phase"] in {Phase.BLIND_REVIEW.value, Phase.DEBATE.value} else []
@@ -98,4 +145,8 @@ class CouncilOrchestrator:
             "SELECT reviewer_agent,content,created_at FROM council_reviews WHERE council_id=? ORDER BY created_at",
             (council_id,),
         )]
-        return {"council":final_session,"proposals":saved_proposals,"reviews":reviews,"next_phase":"debate"}
+        debates=[dict(r) for r in self.store.db.execute(
+            "SELECT round_number,agent_id,content,created_at FROM council_debates WHERE council_id=? ORDER BY round_number,created_at",
+            (council_id,),
+        )]
+        return {"council":final_session,"proposals":saved_proposals,"reviews":reviews,"debates":debates,"next_phase":"assignment"}
