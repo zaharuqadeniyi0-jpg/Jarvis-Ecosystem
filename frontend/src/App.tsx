@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";
 let ownerToken = sessionStorage.getItem("jarvis-owner-token") || "";
 type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null};
-type Message = {role:string;content:string;provider?:string;model?:string};
+type Message = {role:string;content:string;provider?:string;model?:string;task_type?:string};
 type Conversation = {id:string;title:string};
 type PendingAction = {pending_id:string;tool_name:string;arguments:Record<string,unknown>;agent_id:string;created_at:number};
 type AgentMessage = {id:string;sender:string;recipient:string;subject:string;body:string;proposed_time?:string|null;status:string;reply?:string|null;reply_time?:string|null;created_at:number};
@@ -54,8 +54,8 @@ export default function App(){
    let current=conversation;
    if(!current){current=await api<Conversation>("/agents/"+active+"/conversations",{method:"POST",body:JSON.stringify({title:text.slice(0,60)})});setConversation(current);setConversations(old=>[current!,...old]);}
    setMessages(old=>[...old,{role:"user",content:text}]);
-   const result=await api<{reply:string;provider:string;model:string}>("/agents/"+active+"/conversations/"+current.id+"/messages",{method:"POST",body:JSON.stringify({content:text})});
-   setMessages(old=>[...old,{role:"assistant",content:result.reply,provider:result.provider,model:result.model}]);await refreshPending();
+   const result=await api<{reply:string;provider:string;model:string;task_type:string}>("/agents/"+active+"/conversations/"+current.id+"/messages",{method:"POST",body:JSON.stringify({content:text})});
+   setMessages(old=>[...old,{role:"assistant",content:result.reply,provider:result.provider,model:result.model,task_type:result.task_type}]);await refreshPending();
   }catch(e){setError((e as Error).message);setDraft(text);}finally{setBusy(false);}
  }
  async function saveModel(){
@@ -85,7 +85,7 @@ export default function App(){
     <section className="chat-stage">
      {pendingActions.length>0&&<div className="approval-queue"><div className="approval-title">OWNER APPROVAL REQUIRED · {pendingActions.length}</div>{pendingActions.map(a=><div className="approval-item" key={a.pending_id}><div><b>{a.tool_name}</b><small>{a.agent_id.toUpperCase()} · {String(a.arguments.path||"Review action details")}</small></div><div className="approval-buttons"><button onClick={()=>approvePending(a.pending_id)} disabled={busy}>Approve</button><button onClick={()=>rejectPending(a.pending_id)} disabled={busy}>Reject</button></div></div>)}</div>}
      {!conversation&&!messages.length?<div className="welcome"><div className="reactor"><div className="reactor-core"/><div className="reactor-ring ring-one"/><div className="reactor-ring ring-two"/><div className="reactor-cross"/></div><div className="welcome-kicker">SYSTEM ONLINE · {selected?.name||"JARVIS"}</div><h1>What are we working on?</h1><p>{selected?.purpose||"Your personal AI ecosystem."}</p>{!configured&&<button className="primary-button" onClick={()=>setConfigOpen(true)}>Connect this agent's model</button>}</div>
-      :<div className="messages">{messages.map((m,i)=><div key={i} className={"message "+m.role}><div className="message-label">{m.role==="assistant"?(selected?.name||"AGENT"):"YOU"} {m.model&&<span>· {m.provider} / {m.model}</span>}</div><div className="message-content">{m.content}</div></div>)}{busy&&<div className="thinking"><span/><span/><span/> {selected?.name} is thinking</div>}</div>}
+      :<div className="messages">{messages.map((m,i)=><div key={i} className={"message "+m.role}><div className="message-label">{m.role==="assistant"?(selected?.name||"AGENT"):"YOU"} {m.model&&<span>· {m.provider} / {m.model} {m.task_type?"· "+m.task_type:""}</span>}</div><div className="message-content">{m.content}</div></div>)}{busy&&<div className="thinking"><span/><span/><span/> {selected?.name} is thinking</div>}</div>}
      <div className="composer-wrap"><div className="composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} placeholder={"Message "+(selected?.name||"JARVIS")+"..."} rows={1}/><button className="send-button" disabled={busy||!draft.trim()} onClick={send}>↑</button></div><div className="composer-hint">ENTER TO SEND · SHIFT + ENTER FOR NEW LINE · PRIVATE AGENT CONTEXT</div></div>
     </section>
    </div>:tab==="council"?<section className="council-page">
