@@ -28,6 +28,8 @@ class ToolCall(BaseModel):
  arguments:dict[str,Any]=Field(default_factory=dict)
  external_context:bool=False
  approval_id:str|None=None
+ task_id:str|None=None
+ step_id:str|None=None
 class ModelConfigInput(BaseModel):
  provider:str
  model:str=Field(min_length=1,max_length=200)
