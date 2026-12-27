@@ -29,6 +29,7 @@ export default function App(){
  useEffect(()=>{
   setConversation(null);setMessages([]);
   const a=agents.find(x=>x.id===active);
+  setRouteType("default");
   if(a?.model_config){setProvider(a.model_config.provider);setModel(a.model_config.model);setBaseUrl(a.model_config.base_url||"");setTemperature(String(a.model_config.temperature));}
   else{setProvider("gemini");setModel("gemini-2.5-flash");setBaseUrl("");setTemperature("0.4");}
   api<Conversation[]>("/agents/"+active+"/conversations").then(setConversations).catch(()=>setConversations([]));
@@ -60,7 +61,7 @@ export default function App(){
  }
  async function changeRoute(route:string){
   setRouteType(route);
-  if(route==="default"){const config=agents.find(a=>a.id===active)?.model_config;if(config){setProvider(config.provider);setModel(config.model);setBaseUrl(config.base_url||"");setTemperature(String(config.temperature));}return;}
+  if(route==="default"){const config=agents.find(a=>a.id===active)?.model_config;if(config){setProvider(config.provider);setModel(config.model);setBaseUrl(config.base_url||"");setTemperature(String(config.temperature));}else{setProvider("gemini");setModel("gemini-2.5-flash");setBaseUrl("");setTemperature("0.4");}return;}
   try{const routes=await api<Record<string,{provider:string;model:string;base_url?:string;temperature:number}>>("/agents/"+active+"/models/routes");const config=routes[route];if(config){setProvider(config.provider);setModel(config.model);setBaseUrl(config.base_url||"");setTemperature(String(config.temperature));}else{setProvider("gemini");setModel("gemini-2.5-flash");setBaseUrl("");setTemperature("0.4");}}catch(e){setError((e as Error).message);}
  }
  async function saveModel(){
