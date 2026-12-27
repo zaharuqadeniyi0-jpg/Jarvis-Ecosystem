@@ -11,7 +11,8 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
 - Per-agent model configuration and persistent, isolated conversations, plus task-aware model routing with per-agent overrides for fast, reasoning, research, coding, security and creative tasks.
 - OpenAI-compatible, Gemini Developer API, and local Ollama adapters (including function calling).
-- Persistent agent-to-agent invitations with accept, decline or reschedule responses.\n- KAREN/ULTRON-only bounded static source scanner for selected risky code patterns; findings are heuristic and must be validated.
+- Persistent agent-to-agent invitations with accept, decline or reschedule responses.
+- KAREN/ULTRON-only bounded static source scanner for selected risky code patterns; findings are heuristic and must be validated.
 - Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review followed by two structured debate rounds that retain dissent.
 - React/Vite interface for individual agent chat, model configuration and Council sessions.
 - FastAPI API, automated backend tests and frontend production build in GitHub Actions.
