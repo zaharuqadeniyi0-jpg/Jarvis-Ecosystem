@@ -19,4 +19,6 @@ async def test_council_generates_isolated_proposals_then_anonymous_reviews(tmp_p
  assert result["council"]["phase"]==Phase.DEBATE.value
  assert len(result["proposals"])==3
  assert len(result["reviews"])==3
+ assert len(result["debates"])==6
+ assert {d["round_number"] for d in result["debates"]}=={1,2}
  assert all("Proposal 1" in r["content"] or "Proposal 2" in r["content"] or "Proposal 3" in r["content"] for r in result["reviews"])
