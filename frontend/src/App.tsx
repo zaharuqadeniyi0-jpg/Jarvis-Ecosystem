@@ -76,6 +76,11 @@ export default function App(){
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
  function addCouncilTask(){if(!taskTitle.trim()||!taskDescription.trim()||!taskAgent)return;setTaskDrafts(old=>[...old,{title:taskTitle.trim(),description:taskDescription.trim(),agent_id:taskAgent}]);setTaskTitle("");setTaskDescription("");}
+ async function retryCouncilTask(id:string){
+  setBusy(true);setError("");
+  try{await api("/councils/"+councilId+"/assignments/"+id+"/retry",{method:"POST"});const result=await api<CouncilExecution>("/councils/"+councilId+"/execute",{method:"POST"});setAssignmentResult(result);if(result.council.phase==="peer_review"){const final=await api<CouncilExecution>("/councils/"+councilId+"/finalize",{method:"POST"});setAssignmentResult(final);}}
+  catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
  async function executeCouncil(){
   if(!councilId)return;setBusy(true);setError("");
   try{
