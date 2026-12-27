@@ -19,3 +19,16 @@ def test_council_assignment_routes_are_registered():
  assert "/councils/{cid}/assignments" in paths
  assert "/councils/{cid}/execute" in paths
  assert "/councils/{cid}/finalize" in paths
+
+@pytest.mark.asyncio
+async def test_guardian_status_stop_and_resume_controls():
+ transport=httpx.ASGITransport(app=app)
+ async with httpx.AsyncClient(transport=transport,base_url="http://test") as client:
+  initial=await client.get("/guardian/status")
+  stopped=await client.post("/guardian/stop")
+  current=await client.get("/guardian/status")
+  resumed=await client.post("/guardian/resume")
+ assert initial.status_code==200 and initial.json()=={"stopped":False}
+ assert stopped.status_code==200 and stopped.json()=={"stopped":True}
+ assert current.json()=={"stopped":True}
+ assert resumed.status_code==200 and resumed.json()=={"stopped":False}
