@@ -68,7 +68,7 @@ class ChatInput(BaseModel):
 def health():return {"status":"ok","audit_chain_valid":store.verify_audit(),"agent_count":len(AGENTS)}
 @app.get("/agents")
 def agents():
- return [{"id":a.id,"name":a.name,"purpose":a.purpose,"default_model_profile":a.model_profile,"allowed_tools":list(a.tools),"model_config":runtime.get_config(a.id)} for a in AGENTS.values()]
+ return [{"id":a.id,"name":a.name,"purpose":a.purpose,"default_model_profile":a.model_profile,"allowed_tools":list(a.tools),"model_config":runtime.get_config(a.id),"model_routes":runtime.get_routes(a.id)} for a in AGENTS.values()]
 class AgentInvite(BaseModel):
  recipient:str
  subject:str=Field(min_length=1,max_length=160)
@@ -106,6 +106,14 @@ def set_agent_model(agent_id:str,body:ModelConfigInput):
 def list_conversations(agent_id:str,limit:int=50):
  try:return runtime.list_conversations(agent_id,limit)
  except ValueError as e:raise HTTPException(404,str(e)) from e
+@app.get("/agents/{agent_id}/models/routes")
+def get_agent_model_routes(agent_id:str):
+ try:return runtime.get_routes(agent_id)
+ except ValueError as e:raise HTTPException(404,str(e)) from e
+@app.put("/agents/{agent_id}/models/routes/{task_type}")
+def set_agent_model_route(agent_id:str,task_type:str,body:ModelConfigInput):
+ try:return runtime.configure_route(agent_id,task_type,ModelConfig(body.provider,body.model,body.base_url,body.temperature))
+ except ValueError as e:raise HTTPException(400,str(e)) from e
 @app.post("/agents/{agent_id}/conversations",status_code=201)
 def create_conversation(agent_id:str,body:ConversationCreate):
  try:return runtime.create_conversation(agent_id,body.title)
