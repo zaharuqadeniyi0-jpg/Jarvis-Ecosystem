@@ -26,7 +26,8 @@ async function api<T>(path:string,init?:RequestInit):Promise<T>{
 export default function App(){
  const [agents,setAgents]=useState<Agent[]>([]),[active,setActive]=useState("jarvis");
  const [visualMode,setVisualMode]=useState<"cockpit"|"sharingan">(()=>localStorage.getItem("jarvis-visual-mode")==="sharingan"?"sharingan":"cockpit");
- const [guardianStopped,setGuardianStopped]=useState(false);\n const composerRef=useRef<HTMLTextAreaElement>(null);
+ const [guardianStopped,setGuardianStopped]=useState(false);
+ const composerRef=useRef<HTMLTextAreaElement>(null);
  const [tab,setTab]=useState<"chat"|"council"|"inbox">("chat"),[conversation,setConversation]=useState<Conversation|null>(null);
  const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false);
  const [error,setError]=useState(""),[configOpen,setConfigOpen]=useState(false),[token,setToken]=useState(ownerToken);
