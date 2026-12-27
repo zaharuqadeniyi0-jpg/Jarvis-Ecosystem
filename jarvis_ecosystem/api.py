@@ -20,6 +20,7 @@ gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:
 gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS),"Search the calling agent's private memory",{"type":"object","properties":{"query":{"type":"string","description":"Optional text to search for"}},"additionalProperties":False}))
 gateway.register(Tool("workspace.list",Risk.READ,lambda path=".":workspace.list_files(path),tuple(AGENTS),"List files and folders inside the JARVIS workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative folder path; use . for workspace root"}},"additionalProperties":False}))
 gateway.register(Tool("workspace.read",Risk.READ,lambda path:workspace.read_file(path),tuple(AGENTS),"Read a UTF-8 text file inside the JARVIS workspace",{"type":"object","properties":{"path":{"type":"string","description":"Relative path to a workspace text file"}},"required":["path"],"additionalProperties":False}))
+gateway.register(Tool("workspace.create",Risk.CONSEQUENTIAL,lambda path,content:workspace.create_file(path,content),tuple(AGENTS),"Create a new UTF-8 text file inside the JARVIS workspace; never overwrites existing files",{"type":"object","properties":{"path":{"type":"string","description":"Relative new file path"},"content":{"type":"string","description":"UTF-8 file content; maximum 100 KB"}},"required":["path","content"],"additionalProperties":False}))
 runtime.set_tool_gateway(gateway)
 app=FastAPI(title="JARVIS Ecosystem API",version="0.3.0")
 app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173","tauri://localhost","http://tauri.localhost"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
@@ -111,6 +112,19 @@ def submit(cid:str,body:Proposal):
 def proposals(cid:str):
  try:return council.proposals(cid)
  except (KeyError,ValueError) as e:raise HTTPException(400,str(e)) from e
+@app.get("/guardian/pending")
+def pending_actions():
+ return gateway.pending_actions()
+@app.post("/guardian/pending/{pending_id}/approve")
+def approve_pending(pending_id:str):
+ try:return gateway.approve_pending(pending_id)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(409,str(e)) from e
+@app.post("/guardian/pending/{pending_id}/reject")
+def reject_pending(pending_id:str):
+ try:return gateway.reject_pending(pending_id)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(409,str(e)) from e
 @app.post("/guardian/stop")
 def stop():guardian.stop();store.audit("guardian.emergency_stop",{"source":"owner_api"});return {"stopped":True}
 @app.post("/guardian/resume")
