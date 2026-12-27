@@ -30,3 +30,12 @@ async def test_agent_conversations_persist_and_do_not_cross_agents(tmp_path):
  assert r.history(vc["id"],"vision")==[]
  with pytest.raises(KeyError):r.history(jc["id"],"vision")
  assert fake.calls[0][0].model=="model-a"
+
+def test_task_router_selects_agent_specific_model_override(tmp_path):
+ from jarvis_ecosystem.models import ModelConfig
+ runtime=AgentRuntime(Store(tmp_path/"routes.sqlite"))
+ runtime.configure("friday",ModelConfig("gemini","cloud-default"))
+ runtime.configure_route("friday","coding",ModelConfig("ollama","qwen3:4b","http://127.0.0.1:11434"))
+ assert runtime.classify_task("Please debug this Python code")=="coding"
+ assert runtime.resolve_config("friday","coding")["model"]=="qwen3:4b"
+ assert runtime.resolve_config("friday","fast")["model"]=="cloud-default"
