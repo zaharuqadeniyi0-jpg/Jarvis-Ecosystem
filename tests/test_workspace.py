@@ -16,3 +16,9 @@ def test_workspace_rejects_absolute_paths_and_large_files(tmp_path):
  with pytest.raises(ValueError):w.read_file(str(w.root/"x.txt"))
  (w.root/"large.txt").write_text("x"*200001,encoding="utf-8")
  with pytest.raises(ValueError):w.read_file("large.txt")
+
+def test_workspace_create_is_new_file_only(tmp_path):
+ w=Workspace(tmp_path/"work")
+ assert w.create_file("new.txt","hello")["created"]
+ with pytest.raises(ValueError):w.create_file("new.txt","replace")
+ with pytest.raises(ValueError):w.create_file("../escape.txt","bad")
