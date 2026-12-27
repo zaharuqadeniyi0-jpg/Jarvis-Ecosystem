@@ -22,3 +22,12 @@ def test_workspace_create_is_new_file_only(tmp_path):
  assert w.create_file("new.txt","hello")["created"]
  with pytest.raises(ValueError):w.create_file("new.txt","replace")
  with pytest.raises(ValueError):w.create_file("../escape.txt","bad")
+
+def test_workspace_update_requires_current_hash_and_keeps_backup(tmp_path):
+ import hashlib
+ w=Workspace(tmp_path/"work");target=w.root/"app.py";target.write_text("print('old')",encoding="utf-8")
+ current=hashlib.sha256(target.read_bytes()).hexdigest()
+ result=w.update_file("app.py","print('new')",current)
+ assert target.read_text(encoding="utf-8")=="print('new')"
+ assert (w.root/result["backup"]).read_text(encoding="utf-8")=="print('old')"
+ with pytest.raises(ValueError):w.update_file("app.py","stale","0"*64)
