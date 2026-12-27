@@ -85,7 +85,11 @@ class CouncilOrchestrator:
                     if any(s in {"rejected","unknown"} for s in states):
                         self.store.db.execute("UPDATE council_assignments SET status='blocked',updated_at=? WHERE id=?",(time.time(),aid));self.store.db.commit();continue
                     resume_id=aid+":resume:"+str(uuid.uuid4())
-                    prompt="The previously requested consequential action has now been approved and executed. Continue this assignment, verify the result where possible, and report what is complete and what remains. Do not repeat completed actions."
+                    completed_actions=[]
+                    if self.runtime.gateway is not None:
+                        completed_actions=[{"tool":r["tool_name"],"result":json.loads(r["result_json"]) if r["result_json"] else None}
+                            for r in self.store.db.execute("SELECT tool_name,result_json FROM tool_invocations WHERE task_id=? AND status='completed' ORDER BY started_at",(task_id,))]
+                    prompt="The previously requested consequential action has now been approved and executed. Its recorded results are: "+json.dumps(completed_actions,ensure_ascii=False)+" . Continue this assignment, verify the result where possible, and report what is complete and what remains. Do not repeat completed actions."
                     result=await self.runtime.chat(conversation_id,agent,prompt,task_id=resume_id)
                 else:
                     if not conversation_id:
