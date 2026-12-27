@@ -98,7 +98,7 @@ class AgentTaskManager:
                     "verify what changed, and finish the remaining work.\n\nTASK: " + task["title"]
                 )
             result = await self.runtime.chat(
-                conversation_id, agent_id, prompt, task_id=task_id + (":resume" if task["status"] == "awaiting_approval" else "")
+                conversation_id, agent_id, prompt, task_id=task_id
             )
             pending = 0
             if self.runtime.gateway is not None:
