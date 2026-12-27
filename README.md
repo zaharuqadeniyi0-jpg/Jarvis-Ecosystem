@@ -1,43 +1,65 @@
 # JARVIS Ecosystem
 
-Local-first foundations for six distinct AI agents: JARVIS, FRIDAY, KAREN, ULTRON, VISION and EDITH.
+Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, ULTRON, VISION and EDITH.
 
-## Implemented in this branch
-- Six distinct agent identity profiles, responsibilities, model-profile defaults and tool allowlists.
-- SQLite WAL storage for agent-private memory, per-agent conversations, Council sessions, proposals and hash-chained audit events.
-- Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and escalation for untrusted external context.
-- Tool Gateway with per-agent allowlists.
-- Council state machine with independent proposals hidden until blind review.
-- FastAPI service for agent registry, model configuration, persistent conversations, Council, Guardian and tools.
+## Implemented
+- Six agent identities with distinct roles, model profiles and tool allowlists.
+- SQLite WAL persistence for agent-private memories, per-agent conversations, Council sessions, proposals and hash-chained audit events.
+- Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and stricter handling of untrusted external context.
+- Tool Gateway with a durable idempotency ledger. Completed calls replay cached results; ambiguous in-flight irreversible actions are blocked for reconciliation rather than blindly repeated.
+- Per-agent model configuration and persistent, isolated conversations.
 - OpenAI-compatible and Gemini Developer API adapters.
-- Automated tests and GitHub Actions workflow.
+- Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review.
+- React/Vite interface for individual agent chat, model configuration and Council sessions.
+- FastAPI API, automated backend tests and frontend production build in GitHub Actions.
 
-## Model/provider configuration
-Provider credentials are read from environment variables and are never stored in SQLite or returned by the API:
-- GEMINI_API_KEY for Gemini Developer API.
-- OPENAI_COMPATIBLE_API_KEY for OpenAI-compatible providers.
-- Optional OPENAI_COMPATIBLE_BASE_URL for a custom endpoint.
+## Providers and credentials
+Provider secrets are read from environment variables and are not stored in SQLite or returned by the API:
+- `GEMINI_API_KEY` for Gemini Developer API.
+- `OPENAI_COMPATIBLE_API_KEY` for OpenAI-compatible providers.
+- Optional `OPENAI_COMPATIBLE_BASE_URL` for a custom compatible endpoint.
 
-Google AI Pro is a consumer subscription, not itself a Gemini Developer API key. This adapter currently uses the Gemini API key route; subscription-account OAuth is not implemented and must not be represented as supported.
+Google AI Pro is a consumer subscription, not itself a Gemini Developer API key. The current Gemini adapter uses the Gemini Developer API key route; consumer-subscription OAuth is not implemented.
 
-Configure an agent model with PUT /agents/{agent_id}/model:
-    {"provider":"gemini","model":"gemini-2.5-flash","temperature":0.4}
-For an OpenAI-compatible endpoint:
-    {"provider":"openai-compatible","model":"model-name","base_url":"https://provider.example/v1","temperature":0.4}
+Configure a model independently for each agent with `PUT /agents/{agent_id}/model`:
+```json
+{"provider":"gemini","model":"gemini-2.5-flash","temperature":0.4}
+```
+For compatible providers:
+```json
+{"provider":"openai-compatible","model":"model-name","base_url":"https://provider.example/v1","temperature":0.4}
+```
 
-Create a conversation at POST /agents/{agent_id}/conversations, then send messages to POST /agents/{agent_id}/conversations/{conversation_id}/messages. Each agent's conversation history is isolated.
+Create a conversation with `POST /agents/{agent_id}/conversations`, send a message to `POST /agents/{agent_id}/conversations/{conversation_id}/messages`, and list prior conversations with `GET /agents/{agent_id}/conversations`.
+
+To convene a Council, create it with `POST /councils` using a brief and participant IDs, then call `POST /councils/{council_id}/run`. Every selected participant must have a model configured. The run produces independent proposals and anonymised peer reviews, then leaves the session in the debate phase.
 
 ## Run locally
-Python 3.11+:
-    py -3.11 -m venv .venv
-    .\.venv\Scripts\Activate.ps1
-    python -m pip install -e ".[test]"
-    uvicorn jarvis_ecosystem.api:app --host 127.0.0.1 --port 8765
+Python 3.11+ and Node.js 20+.
 
-Open http://127.0.0.1:8765/docs. Data defaults to ~/.jarvis-ecosystem/state.sqlite; set JARVIS_DB to change it. Run tests with pytest -q.
+Backend:
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[test]"
+$env:GEMINI_API_KEY="your-key"
+$env:OPENAI_COMPATIBLE_API_KEY="your-key"
+uvicorn jarvis_ecosystem.api:app --host 127.0.0.1 --port 8765
+```
 
-## Honest scope
-This is an executable backend foundation, not yet a finished desktop assistant or fully autonomous six-agent system. Real desktop/browser/filesystem integrations, OS-level permissions, authentication, streaming, provider OAuth, automatic Council orchestration, and desktop UI remain to be built and tested. No placeholder tool is presented as a working desktop action.
+Frontend in a second terminal:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open the Vite URL shown in the terminal (normally http://127.0.0.1:5173). The API docs are at http://127.0.0.1:8765/docs. Data defaults to `~/.jarvis-ecosystem/state.sqlite`; set `JARVIS_DB` to change it. Run backend tests with `pytest -q` and the frontend production build with `cd frontend && npm run build`.
+
+## Local security
+The API defaults to loopback binding. If `JARVIS_OWNER_TOKEN` is set, all POST/PUT/PATCH/DELETE requests require the matching `X-Jarvis-Token` header. The UI provides a session-only token field. Do not expose this development API to the public internet; production deployment still needs hardened authentication, TLS, secrets management, OS sandboxing and per-tool policy review.
+
+## Not yet complete
+This is a working foundation, not the finished autonomous ecosystem. Remaining work includes real browser/filesystem/desktop integrations, platform-specific tool sandboxing, streaming responses, full owner approval UX and authentication hardening, model-provider OAuth where supported, Council debate/assignment/execution/peer-review/decision-record completion, task budgets and loop breakers, richer memory review workflows, and a packaged Tauri desktop shell. The current UI is a local web frontend, not yet a native desktop installer.
 
 ## Design references
-This independent implementation adapts selected architectural ideas from ITACHI: separate Guardian/policy enforcement, emergency stop, audit history, source trust boundaries and real-state-first UX. It also uses APEX-style per-agent model profiles and tool policies. No ITACHI source files or assets are copied. See https://github.com/techgptoffical/ITACHI and https://github.com/techgptoffical/ITACHI/blob/main/LICENSE.
+This independent implementation adapts selected architecture ideas from the public ITACHI project: separate Guardian/policy enforcement, emergency stop, audit history, source trust boundaries and real-state-first UX. It also applies per-agent model profiles and tool policies. No ITACHI source files or assets are copied. See https://github.com/techgptoffical/ITACHI and https://github.com/techgptoffical/ITACHI/blob/main/LICENSE.
