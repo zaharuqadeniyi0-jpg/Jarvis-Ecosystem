@@ -64,6 +64,15 @@ class AgentRuntime:
         self.store.audit("conversation.created", {"conversation_id": cid, "agent_id": agent_id})
         return {"id": cid, "agent_id": agent_id, "title": title[:160], "created_at": now}
 
+    def list_conversations(self, agent_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        if agent_id not in AGENTS:
+            raise ValueError("Unknown agent")
+        rows = self.store.db.execute(
+            "SELECT id,agent_id,title,created_at,updated_at FROM conversations WHERE agent_id=? ORDER BY updated_at DESC LIMIT ?",
+            (agent_id, max(1, min(limit, 100))),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def history(self, conversation_id: str, agent_id: str, limit: int = 40) -> list[dict[str, Any]]:
         conversation = self.store.db.execute("SELECT id FROM conversations WHERE id=? AND agent_id=?", (conversation_id, agent_id)).fetchone()
         if not conversation:
