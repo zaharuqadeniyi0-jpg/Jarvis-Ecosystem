@@ -3,7 +3,8 @@
 Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, ULTRON, VISION and EDITH.
 
 ## Implemented
-- Six agent identities with distinct roles, model profiles and tool allowlists.
+- Six independent agent identities (JARVIS, FRIDAY, KAREN, ULTRON, VISION and EDITH), each with a distinct operating directive, private conversations, private memory, separate model configuration and tool allowlist.
+- Durable per-agent task queues: assign standalone work to any configured agent, run it in its own conversation, track queued/running/approval/completed/failed states, and resume after owner approval.
 - SQLite WAL persistence for agent-private memories, per-agent conversations, Council sessions, proposals and hash-chained audit events.
 - Guardian policy outside the model: emergency stop, risk tiers, expiring single-use approvals bound to exact tool arguments, and stricter handling of untrusted external context.
 - Model function calling through the Tool Gateway, with per-agent schemas, bounded tool hops, and tool results explicitly marked untrusted.
@@ -15,7 +16,7 @@ Local-first foundations for six independent AI agents: JARVIS, FRIDAY, KAREN, UL
 - Persistent agent-to-agent invitations with accept, decline or reschedule responses.
 - KAREN/ULTRON-only bounded static source scanner for selected risky code patterns; findings are heuristic and must be validated.
 - Council orchestration: participants create proposals in parallel without seeing peers' work; proposals become available only after the independent phase, then agents perform anonymised peer review, two debate rounds, owner-assigned task execution, assignment peer review and a final decision record.
-- React/Vite interface for individual agent chat, model configuration and Council sessions.
+- React/Vite interface for individual agent chat, model configuration, independent task queues, agent messaging and Council sessions.
 - FastAPI API, automated backend tests and frontend production build in GitHub Actions.
 
 ## Providers and credentials
@@ -39,6 +40,8 @@ For compatible providers:
 ```
 
 Create a conversation with `POST /agents/{agent_id}/conversations`, send a message to `POST /agents/{agent_id}/conversations/{conversation_id}/messages`, and list prior conversations with `GET /agents/{agent_id}/conversations`.
+
+Assign standalone work with `POST /agents/{agent_id}/tasks` using `{"title":"Prepare an implementation plan","instructions":"Produce a step-by-step plan with acceptance checks."}`. The API queues execution in the selected agent's own conversation. Poll `GET /agents/{agent_id}/tasks` or `GET /agent-tasks/{task_id}` for status and results. If a task pauses for a consequential action, review it in the Guardian approval queue, then call `POST /agent-tasks/{task_id}/resume` to let that agent continue.
 
 Agents can invite one another to collaborate with `agents.invite` and inspect their inbox with `agents.inbox`; the recipient controls acceptance.
 
@@ -84,8 +87,8 @@ Use the mode switch in the top bar or press **Ctrl + Alt + H**. The preference i
 ## Local security
 The API defaults to loopback binding. If `JARVIS_OWNER_TOKEN` is set, all POST/PUT/PATCH/DELETE requests require the matching `X-Jarvis-Token` header. The UI provides a session-only token field. Do not expose this development API to the public internet; production deployment still needs hardened authentication, TLS, secrets management, OS sandboxing and per-tool policy review.
 
-## Not yet complete
-This is a working foundation, not the finished autonomous ecosystem. Remaining work includes real browser/filesystem/desktop integrations, platform-specific tool sandboxing, streaming responses, full owner approval UX and authentication hardening, model-provider OAuth where supported, Council debate/assignment/execution/peer-review/decision-record completion, task budgets and loop breakers, richer memory review workflows, and packaging/supervision of the Python backend inside a signed Tauri installer. The Tauri desktop shell and Windows development launcher are present, but a standalone installer is not yet ready.
+## Remaining engineering work
+This is an executable multi-agent foundation, not an unrestricted autonomous operating system. The agents have separate identities, models, memory, conversations, permissions and durable task execution; the Council has independent proposals, blind review, debate, assignment execution and a final decision record. Remaining work includes broader real browser/filesystem/desktop integrations, stronger OS-level sandboxing, streaming responses, richer memory review and retrieval, provider OAuth where supported, cross-process task recovery, signed release distribution and hands-on testing on target Windows hardware. Consequential actions remain gated by Guardian owner approval.
 
 ## Design references
 This independent implementation adapts selected architecture ideas from the public ITACHI project: separate Guardian/policy enforcement, emergency stop, audit history, source trust boundaries and real-state-first UX. It also applies per-agent model profiles and tool policies. No ITACHI source files or assets are copied. See https://github.com/techgptoffical/ITACHI and https://github.com/techgptoffical/ITACHI/blob/main/LICENSE.
