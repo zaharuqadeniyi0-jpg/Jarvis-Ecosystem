@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";\nlet ownerToken = sessionStorage.getItem("jarvis-owner-token") || "";
+const API = import.meta.env.VITE_JARVIS_API || "http://127.0.0.1:8765";
+let ownerToken = sessionStorage.getItem("jarvis-owner-token") || "";
 type Agent = {id:string;name:string;purpose:string;model_config?:{provider:string;model:string;base_url?:string;temperature:number}|null};
 type Message = {role:string;content:string;provider?:string;model?:string};
 type Conversation = {id:string;title:string};
