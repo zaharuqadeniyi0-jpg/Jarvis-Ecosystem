@@ -49,6 +49,12 @@ $env:OPENAI_COMPATIBLE_API_KEY="your-key"
 uvicorn jarvis_ecosystem.api:app --host 127.0.0.1 --port 8765
 ```
 
+For the Windows desktop development shell, install Rust (stable MSVC toolchain) and the Microsoft WebView2 Runtime, then run:
+```powershell
+.\scripts\start-dev.ps1
+```
+This starts the local Python API and opens the Tauri desktop window. It is a development launcher; the production installer does not yet bundle or supervise the Python backend.
+
 Frontend in a second terminal:
 ```powershell
 cd frontend
@@ -61,7 +67,7 @@ Open the Vite URL shown in the terminal (normally http://127.0.0.1:5173). The AP
 The API defaults to loopback binding. If `JARVIS_OWNER_TOKEN` is set, all POST/PUT/PATCH/DELETE requests require the matching `X-Jarvis-Token` header. The UI provides a session-only token field. Do not expose this development API to the public internet; production deployment still needs hardened authentication, TLS, secrets management, OS sandboxing and per-tool policy review.
 
 ## Not yet complete
-This is a working foundation, not the finished autonomous ecosystem. Remaining work includes real browser/filesystem/desktop integrations, platform-specific tool sandboxing, streaming responses, full owner approval UX and authentication hardening, model-provider OAuth where supported, Council debate/assignment/execution/peer-review/decision-record completion, task budgets and loop breakers, richer memory review workflows, and a packaged Tauri desktop shell. The current UI is a local web frontend, not yet a native desktop installer.
+This is a working foundation, not the finished autonomous ecosystem. Remaining work includes real browser/filesystem/desktop integrations, platform-specific tool sandboxing, streaming responses, full owner approval UX and authentication hardening, model-provider OAuth where supported, Council debate/assignment/execution/peer-review/decision-record completion, task budgets and loop breakers, richer memory review workflows, and packaging/supervision of the Python backend inside a signed Tauri installer. The Tauri desktop shell and Windows development launcher are present, but a standalone installer is not yet ready.
 
 ## Design references
 This independent implementation adapts selected architecture ideas from the public ITACHI project: separate Guardian/policy enforcement, emergency stop, audit history, source trust boundaries and real-state-first UX. It also applies per-agent model profiles and tool policies. No ITACHI source files or assets are copied. See https://github.com/techgptoffical/ITACHI and https://github.com/techgptoffical/ITACHI/blob/main/LICENSE.
