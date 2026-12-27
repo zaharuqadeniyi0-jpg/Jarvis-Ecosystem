@@ -161,8 +161,9 @@ class CouncilOrchestrator:
             content=await self._ask(lead,prompt)
             self.store.db.execute("INSERT INTO council_decisions VALUES(?,?,?,?)",(council_id,lead,content,time.time()))
             self.store.db.commit()
-            self.council.advance(council_id,Phase.CLOSED)
             decision=self.store.db.execute("SELECT * FROM council_decisions WHERE council_id=?",(council_id,)).fetchone()
+        if phase==Phase.DECISION_RECORD and Phase(self.council.get(council_id)["phase"])==Phase.DECISION_RECORD:
+            self.council.advance(council_id,Phase.CLOSED)
         return {"council":self.council.get(council_id),"assignments":self.list_assignments(council_id),"decision":dict(decision) if decision else None}
 
     async def _ask(self, agent_id: str, instruction: str) -> str:
