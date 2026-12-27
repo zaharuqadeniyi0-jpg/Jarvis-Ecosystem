@@ -73,6 +73,8 @@ class CouncilOrchestrator:
             self.council.advance(council_id,Phase.EXECUTION)
         elif phase!=Phase.EXECUTION:
             raise ValueError("Council must be in assignment or execution phase")
+        all_rows=self.store.db.execute("SELECT COUNT(*) AS n FROM council_assignments WHERE council_id=?",(council_id,)).fetchone()
+        if all_rows["n"]==0:raise ValueError("Create at least one Council assignment before execution")
         rows=self.store.db.execute("SELECT * FROM council_assignments WHERE council_id=? AND status IN ('queued','awaiting_approval') ORDER BY created_at",(council_id,)).fetchall()
         for row in rows:
             aid=row["id"];agent=row["assigned_agent"];conversation_id=row["conversation_id"];task_id=row["task_id"] or aid
@@ -104,8 +106,23 @@ class CouncilOrchestrator:
             self.council.advance(council_id,Phase.PEER_REVIEW)
         return {"council":self.council.get(council_id),"assignments":self.list_assignments(council_id)}
 
+    def retry_assignment(self,council_id:str,assignment_id:str)->dict[str,Any]:
+        row=self.store.db.execute("SELECT * FROM council_assignments WHERE id=? AND council_id=?",(assignment_id,council_id)).fetchone()
+        if not row:raise KeyError("Council assignment not found")
+        if row["status"] not in {"failed","blocked"}:raise ValueError("Only failed or blocked assignments can be retried")
+        if row["task_id"]:
+            pending=self.store.db.execute("SELECT COUNT(*) AS n FROM pending_actions WHERE task_id=? AND status IN ('pending','approving')",(row["task_id"],)).fetchone()["n"]
+            if pending:raise ValueError("Resolve pending owner approvals before retrying")
+        task_id=assignment_id+":retry:"+str(uuid.uuid4())
+        self.store.db.execute("UPDATE council_assignments SET status='queued',task_id=?,result_json=NULL,updated_at=? WHERE id=?",(task_id,time.time(),assignment_id))
+        self.store.db.commit()
+        self.store.audit("council.assignment_requeued",{"council_id":council_id,"assignment_id":assignment_id})
+        return dict(self.store.db.execute("SELECT * FROM council_assignments WHERE id=?",(assignment_id,)).fetchone())
+
     async def finalize(self,council_id:str)->dict[str,Any]:
         session=self.council.get(council_id);phase=Phase(session["phase"])
+        if phase not in {Phase.EXECUTION,Phase.PEER_REVIEW,Phase.DECISION_RECORD,Phase.CLOSED}:
+            raise ValueError("Council assignments must be executed before finalization")
         if phase==Phase.EXECUTION:
             pending=self.store.db.execute("SELECT COUNT(*) AS n FROM council_assignments WHERE council_id=? AND status!='completed'",(council_id,)).fetchone()["n"]
             if pending:raise ValueError("All assignments must complete before peer review")
