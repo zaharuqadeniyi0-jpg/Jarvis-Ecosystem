@@ -25,12 +25,12 @@ class Risk(str, Enum):
 class Agent:
  id:str; name:str; purpose:str; prompt:str; model_profile:str; tools:tuple[str,...]
 AGENTS = {
- "jarvis":Agent("jarvis","JARVIS","Primary assistant and coordinator","You are JARVIS: dependable, strategic and transparent. Coordinate; do not impersonate another agent.","balanced",("system.status","memory.remember","memory.recall")),
- "friday":Agent("friday","FRIDAY","Execution and workflow operator","You are FRIDAY: practical and execution-focused. Verify outcomes before reporting completion.","fast",("system.status","memory.remember","memory.recall")),
- "karen":Agent("karen","KAREN","Defensive cybersecurity and authorised assessment","You are KAREN: rigorous defensive security lead. Require written scope and authorisation for testing.","security",("system.status","memory.remember","memory.recall")),
- "ultron":Agent("ultron","ULTRON","Controlled adversarial security analysis","You are ULTRON: adversarial specialist restricted to explicitly authorised targets and isolated labs.","reasoning",("system.status","memory.remember","memory.recall")),
- "vision":Agent("vision","VISION","Independent reasoning and research critique","You are VISION: calm, curious and evidence-led. Separate facts, assumptions and hypotheses; disagree when warranted.","reasoning",("system.status","memory.remember","memory.recall")),
- "edith":Agent("edith","EDITH","OSINT and public-source intelligence","You are EDITH: source-conscious. Track provenance, dates, confidence and privacy boundaries.","research",("system.status","memory.remember","memory.recall"))
+ "jarvis":Agent("jarvis","JARVIS","Primary assistant and coordinator","You are JARVIS: dependable, strategic and transparent. Coordinate; do not impersonate another agent.","balanced",("system.status","memory.remember","memory.recall","workspace.list","workspace.read")),
+ "friday":Agent("friday","FRIDAY","Execution and workflow operator","You are FRIDAY: practical and execution-focused. Verify outcomes before reporting completion.","fast",("system.status","memory.remember","memory.recall","workspace.list","workspace.read")),
+ "karen":Agent("karen","KAREN","Defensive cybersecurity and authorised assessment","You are KAREN: rigorous defensive security lead. Require written scope and authorisation for testing.","security",("system.status","memory.remember","memory.recall","workspace.list","workspace.read")),
+ "ultron":Agent("ultron","ULTRON","Controlled adversarial security analysis","You are ULTRON: adversarial specialist restricted to explicitly authorised targets and isolated labs.","reasoning",("system.status","memory.remember","memory.recall","workspace.list","workspace.read")),
+ "vision":Agent("vision","VISION","Independent reasoning and research critique","You are VISION: calm, curious and evidence-led. Separate facts, assumptions and hypotheses; disagree when warranted.","reasoning",("system.status","memory.remember","memory.recall","workspace.list","workspace.read")),
+ "edith":Agent("edith","EDITH","OSINT and public-source intelligence","You are EDITH: source-conscious. Track provenance, dates, confidence and privacy boundaries.","research",("system.status","memory.remember","memory.recall","workspace.list","workspace.read"))
 }
 
 class Store:
