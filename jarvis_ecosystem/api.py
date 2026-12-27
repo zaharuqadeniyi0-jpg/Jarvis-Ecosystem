@@ -5,13 +5,15 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from .core import AGENTS, Council, Phase, Guardian, Risk, Store, ToolGateway, Tool, Trust
+from .models import ModelConfig, ProviderError
+from .runtime import AgentRuntime
 
 store=Store(Path(os.environ.get("JARVIS_DB","~/.jarvis-ecosystem/state.sqlite")).expanduser())
-guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store)
+guardian=Guardian(); gateway=ToolGateway(store,guardian); council=Council(store); runtime=AgentRuntime(store)
 gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online","agents":list(AGENTS)}))
 gateway.register(Tool("memory.remember",Risk.REVERSIBLE,lambda agent_id,content:store.remember(agent_id,content,Trust.AGENT),tuple(AGENTS)))
 gateway.register(Tool("memory.recall",Risk.READ,lambda agent_id,query="":store.recall(agent_id,query),tuple(AGENTS)))
-app=FastAPI(title="JARVIS Ecosystem API",version="0.1.0")
+app=FastAPI(title="JARVIS Ecosystem API",version="0.2.0")
 
 class CouncilCreate(BaseModel):
  brief:str=Field(min_length=1,max_length=12000)
@@ -25,11 +27,43 @@ class ToolCall(BaseModel):
  arguments:dict[str,Any]=Field(default_factory=dict)
  external_context:bool=False
  approval_id:str|None=None
+class ModelConfigInput(BaseModel):
+ provider:str
+ model:str=Field(min_length=1,max_length=200)
+ base_url:str|None=None
+ temperature:float=Field(default=0.4,ge=0,le=2)
+class ConversationCreate(BaseModel):
+ title:str=Field(default="New conversation",max_length=160)
+class ChatInput(BaseModel):
+ content:str=Field(min_length=1,max_length=20000)
 
 @app.get("/health")
-def health():return {"status":"ok","audit_chain_valid":store.verify_audit()}
+def health():return {"status":"ok","audit_chain_valid":store.verify_audit(),"agent_count":len(AGENTS)}
 @app.get("/agents")
-def agents():return [{"id":a.id,"name":a.name,"purpose":a.purpose,"default_model_profile":a.model_profile,"allowed_tools":list(a.tools)} for a in AGENTS.values()]
+def agents():
+ return [{"id":a.id,"name":a.name,"purpose":a.purpose,"default_model_profile":a.model_profile,"allowed_tools":list(a.tools),"model_config":runtime.get_config(a.id)} for a in AGENTS.values()]
+@app.get("/agents/{agent_id}/model")
+def get_agent_model(agent_id:str):
+ if agent_id not in AGENTS:raise HTTPException(404,"Unknown agent")
+ return runtime.get_config(agent_id)
+@app.put("/agents/{agent_id}/model")
+def set_agent_model(agent_id:str,body:ModelConfigInput):
+ try:return runtime.configure(agent_id,ModelConfig(body.provider,body.model,body.base_url,body.temperature))
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.post("/agents/{agent_id}/conversations",status_code=201)
+def create_conversation(agent_id:str,body:ConversationCreate):
+ try:return runtime.create_conversation(agent_id,body.title)
+ except ValueError as e:raise HTTPException(404,str(e)) from e
+@app.get("/agents/{agent_id}/conversations/{conversation_id}/messages")
+def history(agent_id:str,conversation_id:str,limit:int=40):
+ try:return runtime.history(conversation_id,agent_id,limit)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+@app.post("/agents/{agent_id}/conversations/{conversation_id}/messages")
+async def chat(agent_id:str,conversation_id:str,body:ChatInput):
+ try:return await runtime.chat(conversation_id,agent_id,body.content)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+ except ProviderError as e:raise HTTPException(503,str(e)) from e
 @app.get("/tools")
 def list_tools():return [{"name":t.name,"risk":t.risk.value,"allowed_agents":list(t.agents)} for t in gateway.tools.values()]
 @app.post("/councils",status_code=201)
