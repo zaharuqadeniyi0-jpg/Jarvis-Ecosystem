@@ -16,7 +16,7 @@ class ToolCallingProvider:
 @pytest.mark.asyncio
 async def test_agent_executes_model_tool_call_through_gateway(tmp_path):
  store=Store(tmp_path/"db.sqlite");runtime=AgentRuntime(store);provider=ToolCallingProvider()
- runtime.set_provider("fake",provider);runtime.configure("jarvis",ModelConfig("fake","test-model"))
+ runtime.set_provider("gemini",provider);runtime.configure("jarvis",ModelConfig("gemini","test-model"))
  gateway=ToolGateway(store,Guardian())
  gateway.register(Tool("system.status",Risk.READ,lambda:{"status":"online"},("jarvis",),"Read runtime status",{"type":"object","properties":{}}))
  runtime.set_tool_gateway(gateway)
