@@ -73,6 +73,14 @@ npm run dev
 ```
 Open the Vite URL shown in the terminal (normally http://127.0.0.1:5173). The API docs are at http://127.0.0.1:8765/docs. Data defaults to `~/.jarvis-ecosystem/state.sqlite`; set `JARVIS_DB` to change it. Run backend tests with `pytest -q` and the frontend production build with `cd frontend && npm run build`.
 
+## Visual modes
+
+The desktop/web UI has two visual modes:
+- **Cockpit** keeps the standard JARVIS workspace and conversation history visible.
+- **Sharingan Focus** is a distraction-reduced red/black interface with an original animated three-tomoe motif, live agent/model/Guardian/approval HUD, and quick actions for chat input, Council, Inbox, model settings and Guardian controls.
+
+Use the mode switch in the top bar or press **Ctrl + Alt + H**. The preference is saved locally in the browser. **Ctrl + Alt + End** activates Guardian emergency stop; use the visible Resume tools control to re-enable tool execution. The Sharingan mode changes presentation and navigation only; it does not change agent identity, model configuration, memory or permissions. The eye graphic is original CSS and does not reuse ITACHI artwork.
+
 ## Local security
 The API defaults to loopback binding. If `JARVIS_OWNER_TOKEN` is set, all POST/PUT/PATCH/DELETE requests require the matching `X-Jarvis-Token` header. The UI provides a session-only token field. Do not expose this development API to the public internet; production deployment still needs hardened authentication, TLS, secrets management, OS sandboxing and per-tool policy review.
 
