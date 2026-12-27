@@ -55,6 +55,12 @@ class Proposal(BaseModel):
  agent_id:str
  content:str=Field(min_length=1,max_length=20000)
 class PhaseChange(BaseModel):phase:Phase
+class AssignmentItem(BaseModel):
+ title:str=Field(min_length=1,max_length=160)
+ description:str=Field(min_length=1,max_length=12000)
+ agent_id:str
+class AssignmentsCreate(BaseModel):
+ tasks:list[AssignmentItem]=Field(min_length=1,max_length=12)
 class ToolCall(BaseModel):
  agent_id:str
  arguments:dict[str,Any]=Field(default_factory=dict)
@@ -167,6 +173,32 @@ def proposals(cid:str):
 @app.get("/guardian/pending")
 def pending_actions():
  return gateway.pending_actions()
+@app.get("/councils/{cid}/assignments")
+def list_council_assignments(cid:str):
+ try:council.get(cid);return council_runtime.list_assignments(cid)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+@app.post("/councils/{cid}/assignments",status_code=201)
+def create_council_assignments(cid:str,body:AssignmentsCreate):
+ try:return council_runtime.create_assignments(cid,[t.model_dump() for t in body.tasks])
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+@app.post("/councils/{cid}/execute")
+async def execute_council_assignments(cid:str):
+ try:return await council_runtime.execute_assignments(cid)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+ except ProviderError as e:raise HTTPException(503,str(e)) from e
+@app.post("/councils/{cid}/assignments/{assignment_id}/retry")
+def retry_council_assignment(cid:str,assignment_id:str):
+ try:return council_runtime.retry_assignment(cid,assignment_id)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(409,str(e)) from e
+@app.post("/councils/{cid}/finalize")
+async def finalize_council(cid:str):
+ try:return await council_runtime.finalize(cid)
+ except KeyError as e:raise HTTPException(404,str(e)) from e
+ except ValueError as e:raise HTTPException(400,str(e)) from e
+ except ProviderError as e:raise HTTPException(503,str(e)) from e
 @app.post("/guardian/pending/{pending_id}/approve")
 def approve_pending(pending_id:str):
  try:return gateway.approve_pending(pending_id)
