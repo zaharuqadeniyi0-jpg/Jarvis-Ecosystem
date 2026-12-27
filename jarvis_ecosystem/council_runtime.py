@@ -25,7 +25,8 @@ class CouncilOrchestrator:
         self.store.db.commit()
 
     async def _ask(self, agent_id: str, instruction: str) -> str:
-        config_data = self.runtime.get_config(agent_id)
+        task_type = "security" if agent_id in {"karen","ultron"} else ("research" if agent_id=="edith" else "reasoning")
+        config_data = self.runtime.resolve_config(agent_id,task_type)
         if not config_data:
             raise ProviderError(f"No model configured for Council participant {agent_id}")
         provider_name = config_data["provider"]
