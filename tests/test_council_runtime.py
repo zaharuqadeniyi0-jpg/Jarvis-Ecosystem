@@ -11,9 +11,9 @@ class FakeCouncilProvider:
 
 @pytest.mark.asyncio
 async def test_council_generates_isolated_proposals_then_anonymous_reviews(tmp_path):
- store=Store(tmp_path/"council.sqlite");runtime=AgentRuntime(store);runtime.set_provider("fake",FakeCouncilProvider())
+ store=Store(tmp_path/"council.sqlite");runtime=AgentRuntime(store);runtime.set_provider("gemini",FakeCouncilProvider())
  for agent in ["jarvis","vision","friday"]:
-  runtime.configure(agent,ModelConfig("fake",agent+"-model"))
+  runtime.configure(agent,ModelConfig("gemini",agent+"-model"))
  session=Council(store).create("Design a safe autonomous assistant",["jarvis","vision","friday"])
  result=await CouncilOrchestrator(store,runtime).run_independent_and_review(session["id"])
  assert result["council"]["phase"]==Phase.DEBATE.value
