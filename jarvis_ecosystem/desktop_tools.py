@@ -1,5 +1,5 @@
 from __future__ import annotations
-import platform,subprocess,webbrowser
+import os,platform,subprocess,webbrowser
 from urllib.parse import urlparse
 from typing import Any
 
@@ -12,7 +12,7 @@ class DesktopTools:
         elif system=="Darwin":
             allowed={"notepad":["open","-a","TextEdit"],"calculator":["open","-a","Calculator"],"file-manager":["open","-a","Finder"]}
         else:
-            allowed={"file-manager":["xdg-open","~"]}
+            allowed={"file-manager":["xdg-open",os.path.expanduser("~")]}
         command=allowed.get(app_id)
         if not command:raise ValueError("Application is not in the approved desktop allowlist")
         subprocess.Popen(command,shell=False,close_fds=True)
