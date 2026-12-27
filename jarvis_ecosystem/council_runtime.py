@@ -114,6 +114,11 @@ class CouncilOrchestrator:
             states=[r["status"] for r in self.store.db.execute("SELECT status FROM pending_actions WHERE task_id=?",(row["task_id"],))]
             if any(s in {"pending","approving"} for s in states):raise ValueError("Resolve pending owner approvals before retrying")
             if "unknown" in states:raise ValueError("An earlier action has ambiguous execution state; reconcile it before retrying")
+            invocations=self.store.db.execute("SELECT tool_name,status FROM tool_invocations WHERE task_id=?",(row["task_id"],)).fetchall()
+            for invocation in invocations:
+                spec=self.runtime.gateway.tools.get(invocation["tool_name"]) if self.runtime.gateway else None
+                if spec and spec.risk.value in {"consequential","irreversible"} and invocation["status"] in {"completed","in_flight","unknown"}:
+                    raise ValueError("A consequential action may already have occurred; reconcile it before retrying")
         task_id=assignment_id+":retry:"+str(uuid.uuid4())
         self.store.db.execute("UPDATE council_assignments SET status='queued',task_id=?,result_json=NULL,updated_at=? WHERE id=?",(task_id,time.time(),assignment_id))
         self.store.db.commit()
