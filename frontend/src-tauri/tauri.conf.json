@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "JARVIS Ecosystem",
+  "version": "0.1.0",
+  "identifier": "com.marzuq.jarvis-ecosystem",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "JARVIS Ecosystem",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 720,
+        "minHeight": 540,
+        "center": true,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' asset: http://asset.localhost; connect-src ipc: http://ipc.localhost http://127.0.0.1:8765 http://localhost:8765; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "category": "Utility",
+    "shortDescription": "Independent AI agents and Council workspace",
+    "externalBin": [
+      "binaries/jarvis-api"
+    ]
+  }
+}
