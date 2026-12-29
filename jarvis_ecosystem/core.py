@@ -36,8 +36,9 @@ AGENTS = {
 class Store:
  def __init__(self,path:str|Path="~/.jarvis-ecosystem/state.sqlite"):
   self.path=Path(path).expanduser(); self.path.parent.mkdir(parents=True,exist_ok=True)
-  self.db=sqlite3.connect(self.path,check_same_thread=False); self.db.row_factory=sqlite3.Row
+  self.db=sqlite3.connect(self.path,check_same_thread=False,timeout=5.0); self.db.row_factory=sqlite3.Row
   self.db.execute("PRAGMA journal_mode=WAL"); self.db.execute("PRAGMA foreign_keys=ON")
+  self.db.execute("PRAGMA busy_timeout=5000")
   self.db.executescript("""
   CREATE TABLE IF NOT EXISTS memory(id TEXT PRIMARY KEY,owner_agent TEXT NOT NULL,project_id TEXT,content TEXT NOT NULL,trust TEXT NOT NULL,status TEXT NOT NULL,created_at REAL NOT NULL);
   CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_json TEXT NOT NULL,previous_hash TEXT NOT NULL,event_hash TEXT NOT NULL);
@@ -55,7 +56,7 @@ class Store:
   for row in self.db.execute("SELECT event_json,previous_hash,event_hash FROM audit ORDER BY seq"):
    digest=hashlib.sha256((prev+row["event_json"]).encode()).hexdigest()
    if row["previous_hash"]!=prev or row["event_hash"]!=digest:return False
-   prev=digest
+   prev=row["event_hash"]
   return True
  def remember(self,agent_id:str,content:str,trust:Trust=Trust.AGENT,project_id:str|None=None)->str:
   mid=str(uuid.uuid4()); status="pending_review" if trust==Trust.EXTERNAL else "private"
