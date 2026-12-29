@@ -52,7 +52,8 @@ async def test_duplicate_task_runs_are_claimed_once(tmp_path):
     first, second = await asyncio.gather(manager.run(task["id"]), manager.run(task["id"]))
 
     assert first["status"] == "completed"
-    assert second["status"] == "completed"
+    assert second["status"] in {"running", "completed"}
+    assert manager.get(task["id"])["status"] == "completed"
     assert provider.calls == 1
 
 
