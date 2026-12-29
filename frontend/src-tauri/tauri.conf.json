@@ -32,6 +32,9 @@
       "nsis",
       "msi"
     ],
+    "icon": [
+      "icons/icon.ico"
+    ],
     "category": "Utility",
     "shortDescription": "Independent AI agents and Council workspace",
     "externalBin": [
