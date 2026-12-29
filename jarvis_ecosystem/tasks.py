@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 import uuid
@@ -67,20 +66,27 @@ class AgentTaskManager:
         task = self.get(task_id)
         if task["status"] not in {"queued", "awaiting_approval"}:
             return task
-        agent_id = task["agent_id"]
-        conversation_id = task["conversation_id"]
+
+        # Claim atomically. Background-task retries or duplicate resume requests must
+        # never execute the same agent task concurrently.
         now = time.time()
-        self.store.db.execute(
-            "UPDATE agent_tasks SET status='running',error=NULL,updated_at=? WHERE id=?",
+        claimed = self.store.db.execute(
+            "UPDATE agent_tasks SET status='running',error=NULL,updated_at=? "
+            "WHERE id=? AND status IN ('queued','awaiting_approval')",
             (now, task_id),
         )
         self.store.db.commit()
+        if claimed.rowcount != 1:
+            return self.get(task_id)
+
+        agent_id = task["agent_id"]
+        conversation_id = task["conversation_id"]
         try:
             if not conversation_id:
                 conversation = self.runtime.create_conversation(agent_id, "Task: " + task["title"])
                 conversation_id = conversation["id"]
                 self.store.db.execute(
-                    "UPDATE agent_tasks SET conversation_id=?,updated_at=? WHERE id=?",
+                    "UPDATE agent_tasks SET conversation_id=?,updated_at=? WHERE id=? AND status='running'",
                     (conversation_id, time.time(), task_id),
                 )
                 self.store.db.commit()
@@ -97,9 +103,7 @@ class AgentTaskManager:
                     "Review the recorded conversation and tool results, do not repeat completed actions, "
                     "verify what changed, and finish the remaining work.\n\nTASK: " + task["title"]
                 )
-            result = await self.runtime.chat(
-                conversation_id, agent_id, prompt, task_id=task_id
-            )
+            result = await self.runtime.chat(conversation_id, agent_id, prompt, task_id=task_id)
             pending = 0
             if self.runtime.gateway is not None:
                 pending = self.store.db.execute(
@@ -108,14 +112,14 @@ class AgentTaskManager:
                 ).fetchone()["n"]
             status = "awaiting_approval" if pending else "completed"
             self.store.db.execute(
-                "UPDATE agent_tasks SET status=?,result_json=?,error=NULL,updated_at=? WHERE id=?",
+                "UPDATE agent_tasks SET status=?,result_json=?,error=NULL,updated_at=? WHERE id=? AND status='running'",
                 (status, json.dumps(result, ensure_ascii=False, default=str), time.time(), task_id),
             )
             self.store.db.commit()
             self.store.audit("agent_task.finished", {"task_id": task_id, "agent_id": agent_id, "status": status})
         except Exception as exc:
             self.store.db.execute(
-                "UPDATE agent_tasks SET status='failed',error=?,updated_at=? WHERE id=?",
+                "UPDATE agent_tasks SET status='failed',error=?,updated_at=? WHERE id=? AND status='running'",
                 (str(exc)[:2000], time.time(), task_id),
             )
             self.store.db.commit()
